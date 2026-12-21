@@ -1,0 +1,39 @@
+# Cinema ou Sofrimento
+
+Roleta para duas pessoas, feita com React, TypeScript, Vite, Tailwind, GSAP e Lucide. Uso pessoal e não comercial no plano Hobby da Vercel. Os nomes, favoritos, notas, filmes assistidos e até mil sorteios ficam no navegador de cada dispositivo. Um link com `?filme=ID` compartilha apenas o filme.
+
+## Publicar na Vercel
+
+1. Em **Add New → Project**, importe `Razera44/Roleta-Da-Desgra-a` da sua conta pessoal do GitHub. Use a raiz do repositório, o preset Vite e Node.js 24.x. Mantenha os comandos padrão de instalação e desenvolvimento.
+2. Em **Environment Variables**, crie `TMDB_ACCESS_TOKEN` nos ambientes Production, Preview e Development que for usar. Copie o **API Read Access Token** das [configurações do TMDB](https://www.themoviedb.org/settings/api), sem a palavra Bearer. Nunca coloque o valor no código, no Git ou em variáveis públicas.
+3. Clique em **Deploy**. Se mudar a variável depois, faça um novo deploy. Verifique `/api/movies?id=550` na URL publicada. Com o token válido, ela retorna JSON. Sem o token, a função retorna HTTP 204 e a roleta usa o catálogo local.
+
+## Desenvolvimento local com a Vercel CLI
+
+Para rodar sem vincular uma conta, use Node.js 24.x, execute `npm ci` e depois `npm run dev:vercel -- --local`. O catálogo local funciona sem credenciais.
+
+Use Node.js 24.x. Após importar o projeto, execute na raiz:
+
+```sh
+npm ci
+npx vercel login
+npx vercel link
+npx vercel env pull .env.local
+npm run dev:vercel
+```
+
+Escolha o projeto já importado. Abra o endereço indicado pela CLI. Alternativamente, copie .env.example para .env.local e preencha a variável localmente. O arquivo local está ignorado pelo Git. O comando `npm run dev` inicia apenas o Vite e é usado internamente pela CLI. Para testar a função junto com a interface, use `npm run dev:vercel`.
+
+```sh
+npm test
+npm run build
+```
+
+Os testes usam uma resposta simulada do TMDB e dispensam credenciais. O build verifica os tipos e gera dist. A Vercel compila api/movies.ts separadamente. O fallback da SPA exclui /api.
+
+## Dados e consumo
+
+- Cinema exige 7,5 ou mais com 500 votos. Sofrimento exige 25 votos e nota positiva até 4,5. Inassistível fica abaixo de 2, Horrível vai de 2 até menos de 3,5 e Ruim de 3,5 até 4,5.
+- A função aceita apenas GET, usa destinos fixos no TMDB e limita a consulta externa a 5 segundos. A descoberta reaproveita a primeira página até restarem poucas opções. Uma consulta de detalhes inclui vídeos e provedores. O cache de sucesso dura 1 hora no navegador e 6 horas na CDN, com revalidação em segundo plano por até 24 horas. A rota é pública. Acompanhe o consumo em Usage na Vercel.
+- Sem API, a seleção usa 476 registros históricos do [conjunto TMDB de Asaniczka](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies), com sinopses em inglês e pôsteres do TMDB. Os dados podem divergir dos atuais. Na ausência de trailer ou ofertas, há links para pesquisar no YouTube e consultar o TMDB.
+- Dados e imagens © respectivos titulares. This product uses the TMDB API but is not endorsed or certified by TMDB. Disponibilidade de streaming no Brasil fornecida por JustWatch via TMDB.

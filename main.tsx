@@ -1,0 +1,698 @@
+import { useState, useRef, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { gsap } from "gsap";
+import {
+  Clapperboard,
+  History,
+  Heart,
+  Eye,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Popcorn,
+  Skull,
+  Shuffle,
+  SlidersHorizontal,
+  ChevronDown,
+  Dices,
+  Users,
+  X,
+  Star,
+  Share2,
+  Play,
+  Check,
+  Ticket,
+  Film,
+} from "lucide-react";
+import "@fontsource/bebas-neue/latin-400.css";
+import "@fontsource-variable/manrope/index.css";
+import "./style.css";
+import {
+  catalog,
+  initial,
+  pool,
+  detail,
+  countries,
+  genres,
+  countryName,
+  language,
+} from "./movies";
+import { level, pick, type Movie, type Filters } from "./rules";
+const jokes = [
+  "A amizade de vocês será testada.",
+  "Ainda dá tempo de desistir.",
+  "O diretor provavelmente também se arrependeu.",
+  "Duas horas da sua vida que nunca voltarão.",
+  "A crítica tentou avisar.",
+  "Nem de graça vale a pena.",
+  "O verdadeiro terror é a atuação.",
+  "Parabéns, vocês escolheram sofrer.",
+  "O orçamento foi um pastel e uma Coca-Cola.",
+];
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ids = new Set(catalog.map((m) => m.id));
+function Poster({ m }: { m: Movie }) {
+  return (
+    <img
+      alt={m.title}
+      src={
+        ids.has(m.id)
+          ? "/" + m.id + ".jpg"
+          : "https://image.tmdb.org/t/p/w342" + m.poster
+      }
+      onError={(e) => {
+        e.currentTarget.style.opacity = "0";
+      }}
+    />
+  );
+}
+const defaults = {
+  names: ["Amigo 1", "Amigo 2"],
+  sound: false,
+  avoid: true,
+  history: [] as Movie[],
+  favorites: [] as Movie[],
+  seen: [] as Movie[],
+  ratings: {} as Record<string, string>,
+  refused: 0,
+};
+function load() {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.duo) } as typeof defaults;
+  } catch {
+    return defaults;
+  }
+}
+let audio: AudioContext | undefined;
+function tone(freq: number, time = 0.05) {
+  if (!audio) return;
+  const osc = audio.createOscillator(),
+    gain = audio.createGain();
+  osc.frequency.value = freq;
+  osc.connect(gain).connect(audio.destination);
+  gain.gain.value = 0.08;
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + time);
+  osc.start();
+  osc.stop(audio.currentTime + time);
+}
+const modes = ["Cinema", "Sofrimento", "Surpresa"];
+const collections = {
+  history: "Histórico",
+  favorites: "Favoritos",
+  seen: "Assistidos",
+};
+function App() {
+  const [data, save] = useState(load),
+    [mode, setMode] = useState(0),
+    [bad, setBad] = useState(false),
+    [busy, spin] = useState(false),
+    [strip, setStrip] = useState(() => initial(false)),
+    [message, msg] = useState(""),
+    [panel, open] = useState(""),
+    [movie, show] = useState<Movie>(),
+    [filters, filter] = useState<Filters>({}),
+    [who, choose] = useState(""),
+    [copied, copy] = useState(false);
+  const rail = useRef<HTMLDivElement>(null),
+    dialog = useRef<HTMLDialogElement>(null);
+  const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
+  useEffect(() => {
+    try {
+      localStorage.duo = JSON.stringify(data);
+    } catch {
+      msg("Armazenamento local indisponível.");
+    }
+  }, [data]);
+  useEffect(() => {
+    if (panel) {
+      dialog.current?.showModal();
+      if (!reduced())
+        gsap.fromTo(
+          dialog.current,
+          { opacity: 0, y: 20, scale: 0.96 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.32 },
+        );
+    } else dialog.current?.close();
+  }, [panel]);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(location.search).get("filme"));
+    if (id)
+      detail(id).then((m) =>
+        m ? result(m) : msg("Filme indisponível no catálogo local."),
+      );
+  }, []);
+  function result(m: Movie) {
+    show(m);
+    copy(false);
+    open("Filme");
+  }
+  function change(i: number) {
+    setMode(i);
+    setBad(i === 1);
+    msg("");
+    setStrip(
+      i === 2
+        ? initial(false).map((m, j) => (j % 2 ? initial(true)[j] : m))
+        : initial(i === 1),
+    );
+    if (!reduced())
+      gsap.fromTo(
+        ".stage",
+        { opacity: 0.35, y: 10 },
+        { opacity: 1, y: 0, duration: 0.45 },
+      );
+  }
+  async function draw() {
+    spin(true);
+    msg("Preparando a sessão…");
+    if (data.sound && window.AudioContext) {
+      audio ??= new AudioContext();
+      void audio.resume();
+    }
+    let suffering = mode === 2 ? Math.random() < 0.5 : mode === 1;
+    const skip = new Set(
+      data.avoid ? [...data.history, ...data.seen].map((m) => m.id) : [],
+    );
+    let group = await pool(suffering, filters, skip);
+    if (!group.choice && mode === 2) {
+      suffering = !suffering;
+      group = await pool(suffering, filters, skip);
+    }
+    const { list, choice, online } = group;
+    if (!choice) {
+      msg("Nenhum filme disponível. Ajuste os filtros ou permita repetições.");
+      spin(false);
+      return;
+    }
+    const details = online ? detail(choice.id) : Promise.resolve(choice);
+    const sequence = [
+      ...strip,
+      ...Array.from({ length: 24 }, () => pick(list)),
+      choice,
+      pick(list),
+      pick(list),
+      pick(list),
+    ];
+    flushSync(() => {
+      setBad(suffering);
+      setStrip(sequence);
+      msg(suffering ? pick(jokes) : "A sorte está lançada…");
+    });
+    const el = rail.current!,
+      progress = { steps: 0 };
+    let previous = 0;
+    await gsap.to(progress, {
+      steps: sequence.length - 7,
+      duration: reduced() ? 0 : suffering ? 5.6 : 5,
+      ease: "power3.inOut",
+      onUpdate() {
+        const step = Math.round(progress.steps);
+        el.style.transform =
+          "translateX(calc(var(--pitch) * -" + progress.steps + "))";
+        if (step !== previous) {
+          if (data.sound) tone(suffering ? 155 : 540);
+          previous = step;
+        }
+      },
+    });
+    flushSync(() => setStrip(sequence.slice(-7)));
+    el.style.transform = "";
+    const full = await details;
+    const winner =
+      full && full.id === choice.id
+        ? { ...full, plot: full.plot || choice.plot }
+        : choice;
+    if (data.sound) tone(suffering ? 88 : 880, 0.65);
+    patch({ history: [winner, ...data.history].slice(0, 1000) });
+    msg(online ? "" : "Catálogo local · TMDB");
+    result(winner);
+    spin(false);
+  }
+  function toggle(k: "favorites" | "seen", m: Movie) {
+    const arr = data[k];
+    patch({
+      [k]: arr.some((x) => x.id === m.id)
+        ? arr.filter((x) => x.id !== m.id)
+        : [m, ...arr],
+    });
+  }
+  const m = movie,
+    seen = data.seen.some((x) => x.id === m?.id),
+    fav = data.favorites.some((x) => x.id === m?.id);
+  const count = Object.entries(filters).filter(
+    ([k, v]) => v && (k !== "level" || mode !== 0),
+  ).length;
+  function select(
+    key: string,
+    label: string,
+    options: Record<string, string | undefined>,
+  ) {
+    return (
+      <label>
+        {label}
+        <select
+          value={filters[key] || ""}
+          onChange={(e) => filter({ ...filters, [key]: e.target.value })}
+        >
+          <option value="">Qualquer</option>
+          {Object.entries(options).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  const pairs = (arr: string[], fn = (x: string) => x) =>
+    Object.fromEntries(arr.map((x) => [x, fn(x)]));
+  return (
+    <main className={bad ? "bad" : mode === 2 ? "surprise" : ""}>
+      <div className="dust" aria-hidden>
+        {Array.from({ length: 110 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: ((i * 73) % 101) + "%",
+              top: ((i * i * 13) % 97) + "%",
+              animationDelay: -i * 0.31 + "s",
+              width: 1 + (i % 3),
+            }}
+          />
+        ))}
+      </div>
+      <header>
+        <button className="duo" onClick={() => open("A dupla")}>
+          <Users />
+          {data.names.join(" & ")}
+          <ChevronDown size={15} />
+        </button>
+        <nav>
+          {[History, Heart, Eye].map((Icon, i) => {
+            const k = Object.keys(collections)[i] as keyof typeof collections;
+            return (
+              <button key={k} title={collections[k]} onClick={() => open(k)}>
+                <Icon />
+                <span>{collections[k]}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="flex gap-2">
+          <button
+            title={data.sound ? "Desativar som" : "Ativar som"}
+            onClick={() => patch({ sound: !data.sound })}
+          >
+            {data.sound ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button
+            title="Tela cheia"
+            onClick={async () => {
+              try {
+                await (document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : document.documentElement.requestFullscreen());
+              } catch {
+                msg("Tela cheia indisponível neste navegador.");
+              }
+            }}
+          >
+            <Maximize />
+          </button>
+        </div>
+      </header>
+      <section className="hero">
+        <div className="eyebrow">
+          <Clapperboard size={17} /> ROLETA DE FILMES
+        </div>
+        <h1>
+          Cinema <em>ou</em> <b>Sofrimento</b>
+        </h1>
+        <div className="tabs">
+          {[Popcorn, Skull, Shuffle].map((Icon, i) => (
+            <button
+              key={i}
+              aria-pressed={i === mode}
+              disabled={busy}
+              onClick={() => change(i)}
+            >
+              <Icon />
+              {modes[i]}
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className="stage">
+        <div ref={rail} className="rail">
+          {strip.map((film, i) => (
+            <div className="poster" key={film.id + "-" + i}>
+              <strong>{film.title}</strong>
+              <Poster m={film} />
+            </div>
+          ))}
+        </div>
+        <div className="focus"></div>
+      </div>
+      <div className="controls">
+        <button disabled={busy} className="spin" onClick={draw}>
+          <Dices />
+          {busy ? "Sorteando…" : "Sortear filme"}
+        </button>
+        <div className="options">
+          <button disabled={busy} onClick={() => open("Filtros")}>
+            <SlidersHorizontal />
+            Filtros {count || ""}
+          </button>
+          <button
+            role="switch"
+            aria-checked={data.avoid}
+            disabled={busy}
+            onClick={() => patch({ avoid: !data.avoid })}
+          >
+            <i />
+            Evitar repetidos
+          </button>
+        </div>
+        <p role="status">{message}</p>
+      </div>
+      <footer>
+        <button onClick={() => open("A dupla")}>
+          <Ticket /> Quem escolhe hoje?
+        </button>
+        <button onClick={() => open("Créditos")}>
+          <Film /> Créditos
+        </button>
+      </footer>
+      <dialog
+        ref={dialog}
+        onCancel={() => open("")}
+        onClick={(e) => {
+          if (e.target === dialog.current) open("");
+        }}
+      >
+        <article>
+          <button
+            className="close"
+            aria-label="Fechar"
+            onClick={() => open("")}
+          >
+            <X />
+          </button>
+          <h2>
+            {collections[panel as keyof typeof collections] ||
+              (panel === "Filme" ? m?.title : panel)}
+          </h2>
+          {panel === "A dupla" && (
+            <>
+              {data.names.map((name, i) => (
+                <label key={i}>
+                  Participante {i + 1}
+                  <input
+                    value={name}
+                    maxLength={12}
+                    onChange={(e) => {
+                      choose("");
+                      patch({
+                        names: data.names.map((n, j) =>
+                          i === j ? e.target.value : n,
+                        ),
+                      });
+                    }}
+                    onBlur={() => {
+                      if (!name.trim())
+                        patch({
+                          names: data.names.map((n, j) =>
+                            i === j ? defaults.names[j] : n,
+                          ),
+                        });
+                    }}
+                  />
+                </label>
+              ))}
+              <button
+                className="primary"
+                onClick={() => choose(pick(data.names))}
+              >
+                <Dices /> Sortear quem escolhe
+              </button>
+              {who && <h3>{who} escolhe hoje!</h3>}
+              <p>Desistências da dupla · {data.refused}</p>
+            </>
+          )}
+          {panel === "Filtros" && (
+            <>
+              <div className="grid grid-cols-2 gap-x-4">
+                {select(
+                  "genre",
+                  "Gênero",
+                  Object.fromEntries(
+                    Object.keys(genres).map((k, i) => [
+                      k,
+                      [
+                        "Ação",
+                        "Aventura",
+                        "Animação",
+                        "Comédia",
+                        "Crime",
+                        "Documentário",
+                        "Drama",
+                        "Família",
+                        "Fantasia",
+                        "História",
+                        "Terror",
+                        "Música",
+                        "Mistério",
+                        "Romance",
+                        "Ficção científica",
+                        "Suspense",
+                        "Guerra",
+                        "Faroeste",
+                      ][i],
+                    ]),
+                  ),
+                )}
+                {select(
+                  "country",
+                  "País",
+                  pairs(Object.keys(countries), (x) => countryName(x)!),
+                )}
+                {select(
+                  "decade",
+                  "Década",
+                  pairs(
+                    Array.from({ length: 11 }, (_, i) => String(2020 - i * 10)),
+                  ),
+                )}
+                {select("time", "Duração", {
+                  "90": "Até 90 min",
+                  "120": "91 a 120 min",
+                  long: "Mais de 120 min",
+                })}
+                {select(
+                  "lang",
+                  "Idioma",
+                  pairs(
+                    [
+                      "pt",
+                      "en",
+                      "hi",
+                      "ta",
+                      "te",
+                      "ja",
+                      "ko",
+                      "fr",
+                      "it",
+                      "es",
+                      "de",
+                      "zh",
+                      "tr",
+                    ],
+                    (x) => language.of(x)!,
+                  ),
+                )}
+                {mode !== 0 &&
+                  select(
+                    "level",
+                    "Sofrimento",
+                    pairs(["Ruim", "Horrível", "Inassistível"]),
+                  )}
+              </div>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={filters.country === "India"}
+                  onChange={(e) =>
+                    filter({
+                      ...filters,
+                      country: e.target.checked ? "India" : "",
+                    })
+                  }
+                />{" "}
+                Apenas filmes indianos
+              </label>
+              <div className="flex gap-4">
+                <button onClick={() => filter({})}>Limpar</button>
+                <button className="primary" onClick={() => open("")}>
+                  Concluir
+                </button>
+              </div>
+            </>
+          )}
+          {(panel === "history" || panel === "favorites" || panel === "seen") &&
+            (data[panel].length ? (
+              data[panel].map((x, i) => (
+                <button className="row" key={i} onClick={() => result(x)}>
+                  <Poster m={x} />
+                  {x.title} ({x.year})
+                </button>
+              ))
+            ) : (
+              <p>Nenhum filme por aqui ainda.</p>
+            ))}
+          {panel === "Filme" && m && (
+            <>
+              <div className="info">
+                <Poster m={m} />
+                <div>
+                  <h3>
+                    <Star size={16} fill="currentColor" />{" "}
+                    {m.score.toLocaleString("pt-BR")} · TMDB
+                  </h3>
+                  <p>
+                    {[
+                      m.year,
+                      m.minutes && m.minutes + " min",
+                      m.country.split(", ").map(countryName).join(", "),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {m.score <= 4.5 && (
+                    <h3>
+                      {level(m.score)} ·{" "}
+                      {m.score < 2
+                        ? "Fujam enquanto podem"
+                        : m.score < 3.5
+                          ? "Teste de amizade"
+                          : "Dá pra rir"}
+                    </h3>
+                  )}
+                  <p>{m.plot || "Sinopse indisponível."}</p>
+                </div>
+              </div>
+              <div className="actions">
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    m.video
+                      ? "https://www.youtube.com/watch?v=" + m.video
+                      : "https://www.youtube.com/results?search_query=" +
+                        encodeURIComponent(
+                          m.title + " " + m.year + " trailer oficial",
+                        )
+                  }
+                >
+                  <Play />
+                  {m.video ? "Trailer" : "Buscar trailer"}
+                </a>
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    m.url ||
+                    "https://www.themoviedb.org/movie/" +
+                      m.id +
+                      "/watch?locale=BR"
+                  }
+                >
+                  Onde assistir no Brasil ↗
+                </a>
+                <button onClick={() => toggle("favorites", m)}>
+                  <Heart fill={fav ? "currentColor" : "none"} />
+                  {fav ? "Favorito" : "Favoritar"}
+                </button>
+                <button onClick={() => toggle("seen", m)}>
+                  {seen ? <Check /> : <Eye />}
+                  {seen ? "Assistido" : "Já assisti"}
+                </button>
+                <button
+                  onClick={async () => {
+                    const url =
+                      location.origin + location.pathname + "?filme=" + m.id;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      copy(true);
+                    } catch {
+                      prompt("Copie o link", url);
+                    }
+                  }}
+                >
+                  <Share2 />
+                  {copied ? "Link copiado" : "Compartilhar"}
+                </button>
+              </div>
+              {m.providers?.length ? (
+                <p>Streaming · {m.providers.join(", ")} (JustWatch)</p>
+              ) : null}
+              {seen && (
+                <div className="grid grid-cols-2 gap-3">
+                  {data.names.map((name, i) => {
+                    const k = m.id + "-" + i;
+                    return (
+                      <label key={k}>
+                        Nota de {name}
+                        <select
+                          value={data.ratings[k] ?? ""}
+                          onChange={(e) =>
+                            patch({
+                              ratings: { ...data.ratings, [k]: e.target.value },
+                            })
+                          }
+                        >
+                          <option value="">Sem nota</option>
+                          {Array.from({ length: 11 }, (_, i) => (
+                            <option key={i}>{i}</option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <button
+                className="refuse"
+                onClick={() => {
+                  patch({ refused: data.refused + 1 });
+                  msg("Desistências da dupla · " + (data.refused + 1));
+                  open("");
+                }}
+              >
+                <Skull />
+                Me recuso a assistir isso
+              </button>
+            </>
+          )}
+          {panel === "Créditos" && (
+            <>
+              <a href="https://www.themoviedb.org">
+                <img width="112" alt="TMDB" src="/tmdb.svg" />
+              </a>
+              <p>
+                This product uses the TMDB API but is not endorsed or certified
+                by TMDB.
+              </p>
+              <p>
+                Disponibilidade de streaming por JustWatch. O catálogo local
+                contém dados históricos e sinopses em inglês. Notas e ofertas
+                podem mudar.
+              </p>
+            </>
+          )}
+        </article>
+      </dialog>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
