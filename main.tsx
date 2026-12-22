@@ -33,7 +33,6 @@ import {
   Share2,
   Play,
   Check,
-  Ticket,
   Film,
 } from "lucide-react";
 import "@fontsource/bebas-neue/latin-400.css";
@@ -523,7 +522,7 @@ function App() {
       </div>
       <footer>
         <button onClick={() => open("Quem escolhe?")}>
-          <Ticket /> Quem escolhe?
+          <Users /> Quem escolhe?
         </button>
         <button onClick={() => open("Estatísticas")}>
           <Trophy />
