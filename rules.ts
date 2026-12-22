@@ -1,4 +1,5 @@
 export type Movie = {
+  reason?: string;
   id: number;
   title: string;
   score: number;

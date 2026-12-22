@@ -757,3 +757,7 @@ dialog {
     width: 38px;
   }
 }
+.info .trash-hint {
+  color: var(--gold);
+  font-weight: 700;
+}

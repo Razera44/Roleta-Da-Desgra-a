@@ -91,7 +91,11 @@ function parse(x: any): Movie {
       x.origin_country?.map((s: string) => region.of(s)).join(", ") ||
       "",
     lang: x.original_language,
-    genres: x.genres?.map((g: any) => g.name).join(", ") || "",
+    genres:
+      x.genres?.map((g: any) => g.name).join(", ") ||
+      Object.keys(genres)
+        .filter((k) => x.genre_ids?.includes(genres[k]))
+        .join(", "),
     plot: x.overview,
     video: x.videos?.results.find(
       (v: any) => v.site === "YouTube" && v.type === "Trailer",
@@ -117,7 +121,45 @@ type Discovery = {
   last: number;
 };
 const searches = new Map<string, Discovery>();
-async function discover(bad: boolean, f: Filters, skip: Set<number>) {
+export function trashReason(m: Movie) {
+  if (curated.includes(m.id)) return "seleção manual de filmes trash";
+  const text = (m.title + " " + (m.plot || ""))
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+  if (/\b(parodia[s]?|spoof[s]?|parody|parodies)\b/.test(text))
+    return "paródia na descrição";
+  const creature =
+    /\b(tubarao|tubaroes|sharks?|polvos?|octopus|aranhas?|spiders?|cobras?|snakes?|piranhas?|jacares?|alligators?|crocodilos?|crocodiles?|dinosaurs?|dinossauros?|insetos?|insects?)\b/;
+  const twist =
+    /\b(gigantes?|giants?|gigantic|mutantes?|mutants?|mutated|genetically|geneticamente|tornado[s]?|zumbis?|zombies?|robotic[oa]s?|robotic|voadores?|flying)\b/;
+  if (creature.test(text) && twist.test(text))
+    return "criaturas e fenômenos improváveis";
+  if (
+    /\b(killer (tomatoes|sofa|clowns?|klowns?|dolls?|tire)|pneu assassino|bonec[ao]s? assassin[ao]s?|tomates assassinos|palhacos assassinos)\b/.test(
+      text,
+    )
+  )
+    return "assassinos inusitados";
+  if (
+    /Comedy|Comédia/.test(m.genres) &&
+    /Horror|Terror|Science Fiction|Ficção científica/i.test(m.genres)
+  )
+    return "comédia com terror ou ficção científica";
+  return "";
+}
+export function chooseMovie(rows: Movie[], boost: boolean) {
+  if (!boost) return pick(rows);
+  const tickets = rows.flatMap((m) => (trashReason(m) ? [m, m, m, m] : [m]));
+  return pick(tickets);
+}
+
+async function discover(
+  bad: boolean,
+  f: Filters,
+  skip: Set<number>,
+  boost: boolean,
+) {
   const params: Filters = { bad: bad ? "1" : "0" };
   for (const [k, v] of Object.entries({
     level: bad ? f.level : "",
@@ -170,15 +212,22 @@ async function discover(bad: boolean, f: Filters, skip: Set<number>) {
             ),
           );
     if (batch.length) {
-      const choice = pick(
+      const choice = chooseMovie(
         page !== 1 && popular.length && Math.random() < 0.15 ? popular : batch,
+        boost,
       );
       return { choice, list: [...batch, ...popular] };
     }
   }
-  return { choice: pick(popular), list: popular };
+  return { choice: chooseMovie(popular, boost), list: popular };
 }
-export async function pool(bad: boolean, f: Filters, skip: Set<number>) {
+export async function pool(
+  bad: boolean,
+  f: Filters,
+  skip: Set<number>,
+  preferTrash = true,
+) {
+  const boost = bad && preferTrash;
   const local = catalog.filter((m) => eligible(m, bad, f) && !skip.has(m.id));
   const extra = local.filter((m) => curated.includes(m.id));
   try {
@@ -187,8 +236,9 @@ export async function pool(bad: boolean, f: Filters, skip: Set<number>) {
       bad,
       india ? { ...f, country: "India" } : f,
       skip,
+      boost,
     );
-    if (india && !group.choice) group = await discover(bad, f, skip);
+    if (india && !group.choice) group = await discover(bad, f, skip, boost);
     if (group.choice) {
       const unique = new Map(
         [...group.list, ...shuffle(extra).slice(0, 3)].map((m) => [m.id, m]),
@@ -196,7 +246,7 @@ export async function pool(bad: boolean, f: Filters, skip: Set<number>) {
       return {
         list: [...unique.values()],
         choice:
-          !india && extra.length && Math.random() < 0.08
+          !india && extra.length && Math.random() < (boost ? 0.2 : 0.08)
             ? pick(extra)
             : group.choice,
         online: true,
@@ -205,5 +255,5 @@ export async function pool(bad: boolean, f: Filters, skip: Set<number>) {
   } catch {
     /* Falha da API ou token ausente. */
   }
-  return { list: local, choice: pick(local), online: false };
+  return { list: local, choice: chooseMovie(local, boost), online: false };
 }

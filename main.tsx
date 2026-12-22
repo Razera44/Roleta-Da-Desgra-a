@@ -31,6 +31,7 @@ import "./style.css";
 import {
   catalog,
   initial,
+  trashReason,
   reel,
   pool,
   detail,
@@ -69,6 +70,7 @@ function Poster({ m }: { m: Movie }) {
   );
 }
 const defaults = {
+  preferTrash: true,
   names: ["Amigo 1", "Amigo 2"],
   sound: false,
   avoid: true,
@@ -171,10 +173,10 @@ function App() {
     const skip = new Set(
       data.avoid ? [...data.history, ...data.seen].map((m) => m.id) : [],
     );
-    let group = await pool(suffering, filters, skip);
+    let group = await pool(suffering, filters, skip, data.preferTrash);
     if (!group.choice && mode === 2) {
       suffering = !suffering;
-      group = await pool(suffering, filters, skip);
+      group = await pool(suffering, filters, skip, data.preferTrash);
     }
     const { list, choice, online } = group;
     if (!choice) {
@@ -212,8 +214,10 @@ function App() {
     const winner =
       full && full.id === choice.id
         ? { ...full, plot: full.plot || choice.plot }
-        : choice;
+        : { ...choice };
     if (data.sound) tone(suffering ? 88 : 880, 0.65);
+    if (suffering && data.preferTrash)
+      winner.reason = trashReason(choice) || undefined;
     patch({ history: [winner, ...data.history].slice(0, 1000) });
     msg(online ? "" : "Catálogo local · TMDB");
     result(winner);
@@ -525,6 +529,16 @@ function App() {
                 />{" "}
                 Apenas filmes indianos
               </label>
+              {mode !== 0 && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={data.preferTrash}
+                    onChange={(e) => patch({ preferTrash: e.target.checked })}
+                  />
+                  Priorizar filmes tão ruins que fazem rir
+                </label>
+              )}
               <div className="flex gap-4">
                 <button onClick={() => filter({})}>Limpar</button>
                 <button className="primary" onClick={() => open("")}>
@@ -571,6 +585,11 @@ function App() {
                           ? "Teste de amizade"
                           : "Dá pra rir"}
                     </h3>
+                  )}
+                  {m.score <= 4.5 && m.reason && (
+                    <p className="trash-hint">
+                      Potencial de risada · {m.reason}
+                    </p>
                   )}
                   <p>{m.plot || "Sinopse indisponível."}</p>
                 </div>

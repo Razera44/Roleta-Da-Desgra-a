@@ -122,3 +122,28 @@ test("Mantém nível e país quando a API cai", async (t) => {
       group.list.every((m) => eligible(m, true, filters)),
   );
 });
+import { trashReason, chooseMovie } from "./movies.ts";
+test("Prioridade trash usa indícios de humor, sem depender do país ou da nota", (t) => {
+  const plain = {
+    ...catalog[0],
+    id: 1,
+    score: 1,
+    country: "India",
+    genres: "Drama",
+    title: "Drama",
+    plot: "Uma família muda de cidade.",
+  };
+  const monster = {
+    ...plain,
+    id: 2,
+    plot: "Tubarões mutantes atacam a cidade.",
+  };
+  assert.equal(trashReason(plain), "");
+  assert.ok(trashReason(monster));
+  assert.ok(trashReason({ ...plain, genres: "Comedy, Horror" }));
+  assert.ok(trashReason({ ...plain, id: 205321 }));
+  assert.ok(trashReason({ ...plain, plot: "A giant spider attacks." }));
+  t.mock.method(Math, "random", () => 0.3);
+  assert.equal(chooseMovie([plain, monster], false), plain);
+  assert.equal(chooseMovie([plain, monster], true), monster);
+});
