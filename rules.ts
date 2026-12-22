@@ -1,4 +1,5 @@
 export type Movie = {
+  casino?: boolean;
   russian?: boolean;
   reason?: string;
   id: number;
@@ -22,7 +23,7 @@ export function eligible(m: Movie, bad: boolean, f: Filters) {
     (bad
       ? m.votes >= 25 &&
         m.score > 0 &&
-        m.score <= 4.5 &&
+        m.score <= (f.casino === "1" ? 6.5 : 4.5) &&
         (!f.level || f.level === level(m.score))
       : m.votes >= 500 && m.score >= 7.5) &&
     (!f.genre || m.genres.split(", ").includes(f.genre)) &&

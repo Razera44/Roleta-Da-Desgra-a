@@ -1,18 +1,21 @@
+import { casinoTier } from "./casino";
 import { useEffect, useRef, useState } from "react";
 import { rarity } from "./progress";
 import "./reveal.css";
 
 export function Reveal({
+  casino,
   score,
   sound,
 }: {
+  casino?: boolean;
   score: number;
   sound?: AudioContext;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [done, finish] = useState(false);
   const masterpiece = score >= 8.5;
-  const horror = score < 3.5;
+  const horror = !casino && score < 3.5;
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const duration = masterpiece ? 3000 : horror ? 1800 : 1100;
@@ -66,7 +69,9 @@ export function Reveal({
     }
     const voices: OscillatorNode[] = [];
     if (sound) {
-      const notes = rarity(score)?.notes || [440];
+      const notes = casino
+        ? casinoTier(score).notes
+        : rarity(score)?.notes || [440];
       const start = sound.currentTime + (motion.matches ? 0 : 0.23);
       notes.forEach((hz, i) => {
         const at = start + i * 0.115;
@@ -92,10 +97,11 @@ export function Reveal({
       motion.removeEventListener("change", stop);
       voices.forEach((v) => v.stop());
     };
-  }, [score, sound, horror, masterpiece]);
+  }, [score, sound, horror, masterpiece, casino]);
   if (done) return null;
   return (
     <div aria-hidden="true" className="reveal">
+      {casino && <div className="sunburst" />}
       {horror && (
         <div className="tracking">
           <span>AV 1　 ▷ PLAY</span>

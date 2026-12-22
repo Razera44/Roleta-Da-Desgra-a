@@ -1,6 +1,6 @@
 # Cinema ou Sofrimento
 
-Roleta para duas pessoas, feita com React, TypeScript, Vite, Tailwind, GSAP e Lucide. Uso pessoal e não comercial no plano Hobby da Vercel. Os nomes, favoritos, notas, filmes assistidos e até mil sorteios ficam no navegador de cada dispositivo. Um link com `?filme=ID` compartilha apenas o filme.
+Roleta para duas pessoas, feita com React, TypeScript, Vite, Tailwind, GSAP e Lucide. Uso pessoal e não comercial no plano Hobby da Vercel. Os nomes, favoritos, notas, filmes assistidos e até mil sorteios ficam no navegador de cada dispositivo. Um link com `?filme=ID` compartilha o filme e, quando aplicável, o modo Cassino Indiano.
 
 ## Publicar na Vercel
 
@@ -52,4 +52,4 @@ Os sorteios abrem cortinas sobre o resultado. Notas a partir de 8,5 recebem conf
 
 ## Sessões de Sofrimento
 
-Ative Cassino Indiano na aba Sofrimento para limitar os sorteios à Índia. Os demais filtros continuam ativos. O medidor é uma brincadeira calculada como 10 menos a nota do TMDB, com uma casa decimal. Na ficha do filme, abra Bingo Trash e desafio. Marque três acontecimentos em linha, coluna ou diagonal. A dupla pode trocar a tarefa antes de registrar quem desistiu primeiro. O registro conta uma única vez e pode ser desfeito. Volte pelo histórico para continuar a cartela do filme neste navegador.
+O Cassino Indiano é um modo independente. Ele aceita filmes da Índia com até 6,5 e pelo menos 25 votos. País e nível de Sofrimento são ignorados. Ação, fantasia e indícios de efeitos especiais recebem peso 4. O Bingo Indiano tem cartelas próprias. O catálogo local contém apenas os títulos indianos disponíveis no recorte histórico. O medidor é uma brincadeira calculada como 10 menos a nota do TMDB, com uma casa decimal. Na ficha do filme, abra Bingo Trash e desafio. Marque três acontecimentos em linha, coluna ou diagonal. A dupla pode trocar a tarefa antes de registrar quem desistiu primeiro. O registro conta uma única vez e pode ser desfeito. Volte pelo histórico para continuar a cartela do filme neste navegador.

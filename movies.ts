@@ -1,3 +1,4 @@
+import { spectacle } from "./casino.ts";
 import raw from "./catalog.json" with { type: "json" };
 import { eligible, pick, type Movie, type Filters } from "./rules.ts";
 export const catalog: Movie[] = raw;
@@ -209,7 +210,9 @@ export function trashReason(m: Movie) {
     return "comédia com terror ou ficção científica";
   return "";
 }
-export function chooseMovie(rows: Movie[], boost: boolean) {
+export function chooseMovie(rows: Movie[], boost: boolean, casino = false) {
+  if (casino)
+    return pick(rows.flatMap((m) => (spectacle(m) ? [m, m, m, m] : [m])));
   if (!boost) return pick(rows);
   const tickets = rows.flatMap((m) => (trashReason(m) ? [m, m, m, m] : [m]));
   return pick(tickets);
@@ -223,6 +226,7 @@ async function discover(
 ) {
   const params: Filters = { bad: bad ? "1" : "0" };
   for (const [k, v] of Object.entries({
+    casino: f.casino,
     level: bad ? f.level : "",
     genre: genres[f.genre],
     country: countries[f.country],
@@ -235,9 +239,17 @@ async function discover(
   const key = JSON.stringify(params);
   const parsePage = (rows: any[]): Movie[] =>
     rows
-      .filter((x) => x.poster_path && !x.adult && !x.video)
+      .filter(
+        (x) =>
+          (!f.casino ||
+            !x.origin_country?.length ||
+            x.origin_country.includes("IN")) &&
+          x.poster_path &&
+          !x.adult &&
+          !x.video,
+      )
       .map(parse)
-      .filter((m) => eligible(m, bad, { level: f.level }));
+      .filter((m) => eligible(m, bad, { level: f.level, casino: f.casino }));
   let search = searches.get(key);
   if (!search || search.expires < Date.now()) {
     const data = await request(params);
@@ -276,11 +288,15 @@ async function discover(
       const choice = chooseMovie(
         page !== 1 && popular.length && Math.random() < 0.15 ? popular : batch,
         boost,
+        f.casino === "1",
       );
       return { choice, list: [...batch, ...popular] };
     }
   }
-  return { choice: chooseMovie(popular, boost), list: popular };
+  return {
+    choice: chooseMovie(popular, boost, f.casino === "1"),
+    list: popular,
+  };
 }
 export async function pool(
   bad: boolean,
@@ -290,7 +306,7 @@ export async function pool(
 ) {
   const boost = bad && preferTrash;
   const local = catalog.filter((m) => eligible(m, bad, f) && !skip.has(m.id));
-  const extra = local.filter((m) => curated.includes(m.id));
+  const extra = f.casino ? [] : local.filter((m) => curated.includes(m.id));
   try {
     const india = bad && !f.country && !f.lang && Math.random() < 0.2;
     let group = await discover(
@@ -316,7 +332,11 @@ export async function pool(
   } catch {
     /* Falha da API ou token ausente. */
   }
-  return { list: local, choice: chooseMovie(local, boost), online: false };
+  return {
+    list: local,
+    choice: chooseMovie(local, boost, f.casino === "1"),
+    online: false,
+  };
 }
 
 // Each position carries exactly one sixth of the probability.

@@ -916,25 +916,6 @@ dialog {
     margin: 38px 0;
   }
 }
-.casino {
-  display: flex;
-  margin: 10px auto -8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 12px;
-  font-size: 13px;
-  border: 1px solid #ff738544;
-  background: #210e17;
-}
-.casino span {
-  color: #ff9aab;
-  border-left: 1px solid #ffffff30;
-  padding-left: 10px;
-}
-.casino[aria-pressed="true"] {
-  background: #761339;
-  border-color: #ff7582;
-}
 .pain {
   clear: both;
   padding: 12px 0;
@@ -1014,7 +995,120 @@ dialog {
   cursor: default;
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  main:has(.casino) {
+  main {
+    --pitch: 20svh;
+  }
+}
+main.masala {
+  --gold: #ffbf54;
+  --rgb: 255, 129, 32;
+  background:
+    radial-gradient(ellipse at 50% 35%, #83311488, transparent 55%),
+    radial-gradient(ellipse at 10% 70%, #4b1462, transparent 49%),
+    radial-gradient(ellipse at 90% 65%, #521560, transparent 46%), #160923;
+}
+.masala .tabs [aria-pressed="true"],
+.masala .spin,
+.masala .primary {
+  background: linear-gradient(120deg, #ffe091, #ffb13c 55%, #ff8936);
+  box-shadow:
+    0 0 24px #fa97293d,
+    inset 0 1px #fff9;
+}
+.masala .eyebrow svg,
+.masala .tabs [aria-pressed="true"] svg {
+  animation: twirl 4s ease-in-out infinite;
+}
+@keyframes twirl {
+  0%,
+  70% {
+    rotate: 0deg;
+  }
+  100% {
+    rotate: 180deg;
+  }
+}
+.masala .stage:after {
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  background: linear-gradient(
+    90deg,
+    #1c0829,
+    transparent 27%,
+    transparent 73%,
+    #1c0829
+  );
+}
+.masala .focus {
+  box-shadow:
+    0 0 12px #ffd88a,
+    0 0 48px #ff73118c;
+}
+.masala .velvet {
+  filter: hue-rotate(310deg);
+}
+.sunburst {
+  position: absolute;
+  inset: -50%;
+  background: repeating-conic-gradient(
+    #ffb12966 0 4deg,
+    transparent 4deg 12deg
+  );
+  mask-image: radial-gradient(transparent 15%, black 50%);
+  animation: burst 1.08s ease-out both;
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    rotate: -20deg;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    rotate: 15deg;
+  }
+}
+@media (max-width: 800px), (max-height: 540px) and (max-width: 1000px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(94%, 360px);
+    border-radius: 16px;
+  }
+  .tabs button {
+    padding: 0 4px;
+    border-radius: 11px;
+  }
+  .tabs button:last-child {
+    grid-column: 1/-1;
+  }
+  .tabs button:last-child:not([aria-pressed="true"]) {
+    color: #ffcd83;
+    background: #ffae3510;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .masala .odds {
+    font-size: 11px;
+  }
+  .masala h1 {
+    font-size: 4.5vw;
+    margin: 0 0 5px;
+  }
+  .masala .hero {
+    margin: 0 auto 5px;
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .hero {
+    margin: 2px auto 0;
+  }
+  .masala .odds {
+    font-size: 12px;
+    margin: 4px auto 0;
+  }
+  main {
     --pitch: 20svh;
   }
 }

@@ -1,12 +1,15 @@
+import { indianEvents } from "./casino";
 import { Check, Shuffle } from "lucide-react";
 import { events, tasks, completed, type Session } from "./session";
 export function SessionPanel({
+  casino,
   session: s,
   names,
   title,
   save,
   back,
 }: {
+  casino?: boolean;
   session: Session;
   names: string[];
   title: string;
@@ -40,7 +43,7 @@ export function SessionPanel({
               }
             >
               {hit && <Check size={14} />}
-              {events[cell]}
+              {(casino ? indianEvents : events)[cell]}
             </button>
           );
         })}

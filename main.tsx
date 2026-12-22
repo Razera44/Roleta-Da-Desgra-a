@@ -1,3 +1,4 @@
+import { lines, casinoTier, spectacle } from "./casino";
 import { SessionPanel } from "./SessionPanel";
 import { newSession, pain, completed, type Session } from "./session";
 import { Reveal } from "./Reveal";
@@ -17,6 +18,7 @@ import {
   Maximize,
   Popcorn,
   Dice6,
+  Sparkles,
   Trophy,
   Skull,
   Shuffle,
@@ -111,7 +113,13 @@ function tone(freq: number, time = 0.05) {
   osc.start();
   osc.stop(audio.currentTime + time);
 }
-const modes = ["Cinema", "Sofrimento", "Surpresa", "Roleta Russa"];
+const modes = [
+  "Cinema",
+  "Sofrimento",
+  "Surpresa",
+  "Roleta Russa",
+  "Cassino Indiano",
+];
 const collections = {
   history: "Histórico",
   favorites: "Favoritos",
@@ -134,9 +142,11 @@ function App() {
   const [reveal, setReveal] = useState(false);
   const prefs = useRef(data);
   prefs.current = data;
-  const [indiaOnly, setIndiaOnly] = useState(false);
-  const casino = mode === 1 && indiaOnly;
-  const activeFilters = casino ? { ...filters, country: "India" } : filters;
+
+  const casino = mode === 4;
+  const activeFilters = casino
+    ? { ...filters, country: "India", casino: "1", level: "" }
+    : filters;
   const summary = stats(data);
   const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
   useEffect(() => {
@@ -164,7 +174,17 @@ function App() {
     const id = Number(new URLSearchParams(location.search).get("filme"));
     if (id)
       detail(id).then((m) =>
-        m ? result(m) : msg("Filme indisponível no catálogo local."),
+        m
+          ? result(
+              new URLSearchParams(location.search).get("modo") === "cassino" &&
+                m.country
+                  .split(", ")
+                  .some((c) => c === "India" || c === "Índia") &&
+                eligible(m, true, { casino: "1" })
+                ? { ...m, casino: true, reason: spectacle(m) }
+                : m,
+            )
+          : msg("Filme indisponível no catálogo local."),
       );
   }, []);
   function result(m: Movie, fresh = false) {
@@ -177,7 +197,9 @@ function App() {
     setMode(i);
     setBad(i === 1);
     msg("");
-    setStrip(initial(i === 1, i >= 2, i === 1 && indiaOnly ? "India" : ""));
+    setStrip(
+      i === 4 ? initial(true, false, "India") : initial(i === 1, i >= 2),
+    );
     if (!reduced())
       gsap.fromTo(
         ".stage",
@@ -192,7 +214,7 @@ function App() {
       audio ??= new AudioContext();
       void audio.resume();
     }
-    let suffering = mode === 2 ? Math.random() < 0.5 : mode === 1;
+    let suffering = mode === 2 ? Math.random() < 0.5 : mode === 1 || casino;
     const skip = new Set(
       data.avoid ? [...data.history, ...data.seen].map((m) => m.id) : [],
     );
@@ -243,7 +265,15 @@ function App() {
         lastPulse = performance.now();
       }
       if (step !== previous && prefs.current.sound)
-        tone(mode >= 2 ? 330 : suffering ? 155 : 540);
+        tone(
+          casino
+            ? [294, 370, 440, 494, 587][step % 5]
+            : mode >= 2
+              ? 330
+              : suffering
+                ? 155
+                : 540,
+        );
       previous = step;
     }
     if (!reduced()) {
@@ -251,11 +281,13 @@ function App() {
         setBad(mode === 1);
         setStrip(sequence);
         msg(
-          mode >= 2
-            ? "Cinema ou sofrimento?"
-            : suffering
-              ? pick(jokes)
-              : "A sorte está lançada…",
+          casino
+            ? pick(lines)
+            : mode >= 2
+              ? "Cinema ou sofrimento?"
+              : suffering
+                ? pick(jokes)
+                : "A sorte está lançada…",
         );
       });
       renderStep();
@@ -272,13 +304,20 @@ function App() {
     const winner =
       full &&
       full.id === choice.id &&
-      eligible(full, suffering, { level: filters.level })
+      eligible(full, suffering, {
+        level: activeFilters.level,
+        casino: activeFilters.casino,
+      })
         ? { ...full, plot: full.plot || choice.plot }
         : { ...choice };
+    if (casino) {
+      winner.casino = true;
+      winner.reason = spectacle(choice) || undefined;
+    }
     if (mode === 3) winner.russian = true;
     if (prefs.current.vibration && !reduced())
       navigator.vibrate?.(suffering ? [42, 65, 42] : [20, 45, 65]);
-    if (suffering && data.preferTrash)
+    if (!casino && suffering && data.preferTrash)
       winner.reason = trashReason(choice) || undefined;
     patch({ history: [winner, ...data.history].slice(0, 1000) });
     msg(online ? "" : "Catálogo local · TMDB");
@@ -296,7 +335,13 @@ function App() {
   const m = movie,
     seen = data.seen.some((x) => x.id === m?.id),
     fav = data.favorites.some((x) => x.id === m?.id);
-  const tier = panel === "Filme" && m ? rarity(m.score) : undefined;
+  const tier =
+    panel === "Filme" && m
+      ? m.casino
+        ? casinoTier(m.score)
+        : rarity(m.score)
+      : undefined;
+  const sessionKey = m?.casino ? -m.id : (m?.id ?? 0);
   function saveSession(id: number, next: Session) {
     const old = data.sessions[id];
     const delta =
@@ -307,12 +352,16 @@ function App() {
     });
   }
   function bingo(movie: Movie) {
-    if (!data.sessions[movie.id]) saveSession(movie.id, newSession());
+    const key = movie.casino ? -movie.id : movie.id;
+    if (!data.sessions[key]) saveSession(key, newSession());
     setReveal(false);
-    open("Bingo Trash");
+    open(movie.casino ? "Bingo Indiano" : "Bingo Trash");
   }
   const count = Object.entries(activeFilters).filter(
-    ([k, v]) => v && (k !== "level" || mode !== 0),
+    ([k, v]) =>
+      v &&
+      !(casino && ["country", "casino"].includes(k)) &&
+      (k !== "level" || mode !== 0),
   ).length;
   function select(
     key: string,
@@ -340,7 +389,9 @@ function App() {
   const pairs = (arr: string[], fn = (x: string) => x) =>
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
-    <main className={bad ? "bad" : mode >= 2 ? "surprise" : ""}>
+    <main
+      className={casino ? "masala" : bad ? "bad" : mode >= 2 ? "surprise" : ""}
+    >
       <div className="dust" aria-hidden>
         {Array.from({ length: 110 }, (_, i) => (
           <i
@@ -406,7 +457,7 @@ function App() {
           Cinema <em>ou</em> <b>Sofrimento</b>
         </h1>
         <div className="tabs">
-          {[Popcorn, Skull, Shuffle, Dice6].map((Icon, i) => (
+          {[Popcorn, Skull, Shuffle, Dice6, Sparkles].map((Icon, i) => (
             <button
               key={i}
               aria-pressed={i === mode}
@@ -418,20 +469,8 @@ function App() {
             </button>
           ))}
         </div>
-        {mode === 1 && (
-          <button
-            className="casino"
-            disabled={busy}
-            aria-pressed={casino}
-            onClick={() => {
-              setIndiaOnly(!casino);
-              msg("");
-              setStrip(casino ? initial(true) : initial(true, false, "India"));
-            }}
-          >
-            <Dice6 />
-            Cassino Indiano <span>{casino ? "Só Índia" : "Ativar"}</span>
-          </button>
+        {casino && (
+          <div className="odds">Índia · até 6,5 no TMDB · ação em destaque</div>
         )}
         {mode === 3 && (
           <div className="odds">
@@ -500,7 +539,11 @@ function App() {
         }}
       >
         {panel === "Filme" && reveal && m && (
-          <Reveal score={m.score} sound={data.sound ? audio : undefined} />
+          <Reveal
+            casino={m.casino}
+            score={m.score}
+            sound={data.sound ? audio : undefined}
+          />
         )}
         <article>
           <button
@@ -514,15 +557,18 @@ function App() {
             {collections[panel as keyof typeof collections] ||
               (panel === "Filme" ? m?.title : panel)}
           </h2>
-          {panel === "Bingo Trash" && m && data.sessions[m.id] && (
-            <SessionPanel
-              title={m.title}
-              session={data.sessions[m.id]}
-              names={data.names}
-              save={(next) => saveSession(m.id, next)}
-              back={() => result(m)}
-            />
-          )}
+          {(panel === "Bingo Trash" || panel === "Bingo Indiano") &&
+            m &&
+            data.sessions[sessionKey] && (
+              <SessionPanel
+                casino={m.casino}
+                title={m.title}
+                session={data.sessions[sessionKey]}
+                names={data.names}
+                save={(next) => saveSession(sessionKey, next)}
+                back={() => result(m)}
+              />
+            )}
           {panel === "Estatísticas" && (
             <>
               <div className="metrics">
@@ -708,28 +754,31 @@ function App() {
                     (x) => language.of(x)!,
                   ),
                 )}
-                {mode !== 0 &&
+                {!casino &&
+                  mode !== 0 &&
                   select(
                     "level",
                     "Sofrimento",
                     pairs(["Ruim", "Horrível", "Inassistível"]),
                   )}
               </div>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  disabled={casino}
-                  checked={activeFilters.country === "India"}
-                  onChange={(e) =>
-                    filter({
-                      ...filters,
-                      country: e.target.checked ? "India" : "",
-                    })
-                  }
-                />{" "}
-                Apenas filmes indianos
-              </label>
-              {mode !== 0 && (
+              {!casino && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    disabled={casino}
+                    checked={activeFilters.country === "India"}
+                    onChange={(e) =>
+                      filter({
+                        ...filters,
+                        country: e.target.checked ? "India" : "",
+                      })
+                    }
+                  />{" "}
+                  Apenas filmes indianos
+                </label>
+              )}
+              {!casino && mode !== 0 && (
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -744,10 +793,6 @@ function App() {
                   className="shrink-0 whitespace-nowrap px-2"
                   onClick={() => {
                     filter({});
-                    if (casino) {
-                      setIndiaOnly(false);
-                      setStrip(initial(true));
-                    }
                   }}
                 >
                   Limpar
@@ -807,7 +852,7 @@ function App() {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  {m.score <= 4.5 && (
+                  {!m.casino && m.score <= 4.5 && (
                     <h3>
                       {level(m.score)} ·{" "}
                       {m.score < 2
@@ -817,7 +862,10 @@ function App() {
                           : "Dá pra rir"}
                     </h3>
                   )}
-                  {m.score <= 4.5 && m.reason && (
+                  {m.casino && (
+                    <h3>Cassino Indiano{m.reason ? " · " + m.reason : ""}</h3>
+                  )}
+                  {!m.casino && m.score <= 4.5 && m.reason && (
                     <p className="trash-hint">
                       Potencial de risada · {m.reason}
                     </p>
@@ -825,23 +873,33 @@ function App() {
                   <p>{m.plot || "Sinopse indisponível."}</p>
                 </div>
               </div>
-              {m.score > 0 && m.score <= 4.5 && (
+              {m.score > 0 && (m.casino || m.score <= 4.5) && (
                 <div className="pain">
-                  <div>
-                    Sofrimento{" "}
-                    <strong>{pain(m.score).toLocaleString("pt-BR")}/10</strong>
-                  </div>
-                  <meter
-                    min="0"
-                    max="10"
-                    value={pain(m.score)}
-                    aria-label="Sofrimento"
-                  />
-                  <small>10 menos a nota do TMDB</small>
+                  {!m.casino && (
+                    <>
+                      <div>
+                        Sofrimento{" "}
+                        <strong>
+                          {pain(m.score).toLocaleString("pt-BR")}/10
+                        </strong>
+                      </div>
+                      <meter
+                        min="0"
+                        max="10"
+                        value={pain(m.score)}
+                        aria-label="Sofrimento"
+                      />
+                      <small>10 menos a nota do TMDB</small>
+                    </>
+                  )}
                   <button className="primary" onClick={() => bingo(m)}>
                     <Grid3X3 />
-                    {data.sessions[m.id] ? "Continuar bingo" : "Bingo Trash"} e
-                    desafio
+                    {data.sessions[sessionKey]
+                      ? "Continuar bingo"
+                      : m.casino
+                        ? "Bingo Indiano"
+                        : "Bingo Trash"}{" "}
+                    e desafio
                   </button>
                 </div>
               )}
@@ -884,7 +942,11 @@ function App() {
                 <button
                   onClick={async () => {
                     const url =
-                      location.origin + location.pathname + "?filme=" + m.id;
+                      location.origin +
+                      location.pathname +
+                      "?filme=" +
+                      m.id +
+                      (m.casino ? "&modo=cassino" : "");
                     try {
                       await navigator.clipboard.writeText(url);
                       copy(true);
@@ -928,7 +990,10 @@ function App() {
               <button
                 className="refuse"
                 onClick={() => {
-                  if (m.score <= 4.5 && data.sessions[m.id]) {
+                  if (
+                    (m.casino || m.score <= 4.5) &&
+                    data.sessions[sessionKey]
+                  ) {
                     bingo(m);
                     return;
                   }
@@ -938,7 +1003,8 @@ function App() {
                 }}
               >
                 <Skull />
-                {m.score <= 4.5 && data.sessions[m.id]?.loser !== undefined
+                {(m.casino || m.score <= 4.5) &&
+                data.sessions[sessionKey]?.loser !== undefined
                   ? "Ver desistência do desafio"
                   : "Me recuso a assistir isso"}
               </button>

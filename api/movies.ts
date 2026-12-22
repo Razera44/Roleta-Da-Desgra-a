@@ -14,7 +14,8 @@ export default async function handler(
   }
   const q = new URL(req.url!, "http://localhost").searchParams;
   const id = q.get("id"),
-    bad = q.get("bad") === "1";
+    casino = q.get("casino") === "1",
+    bad = casino || q.get("bad") === "1";
   const p = new URLSearchParams({ language: "pt-BR" });
   let path = "discover/movie";
   if (id && /^\d{1,9}$/.test(id)) {
@@ -22,7 +23,10 @@ export default async function handler(
     p.set("append_to_response", "videos,watch/providers");
   } else {
     p.set("vote_count.gte", bad ? "25" : "500");
-    p.set("vote_average." + (bad ? "lte" : "gte"), bad ? "4.5" : "7.5");
+    p.set(
+      "vote_average." + (bad ? "lte" : "gte"),
+      casino ? "6.5" : bad ? "4.5" : "7.5",
+    );
     const page = Number(q.get("page"));
     p.set(
       "page",
@@ -45,7 +49,8 @@ export default async function handler(
     p.set("with_runtime.gte", t === "120" ? "91" : t === "long" ? "121" : "1");
     if (t === "90" || t === "120") p.set("with_runtime.lte", t);
     if (bad) {
-      const l = q.get("level");
+      if (casino) p.set("with_origin_country", "IN");
+      const l = casino ? null : q.get("level");
       p.set(
         "vote_average.gte",
         l === "Ruim" ? "3.5" : l === "Horrível" ? "2" : "0.001",

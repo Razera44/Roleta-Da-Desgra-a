@@ -60,6 +60,10 @@ test("Function limita métodos, protege o token e habilita cache", async (t) => 
   assert.equal(url.searchParams.get("vote_average.lte"), "1.999");
   assert.match(res.headers.get("vercel-cdn-cache-control"), /s-maxage=21600/);
   assert.ok(!(await res.text()).includes("dummy-test"));
+  await call(endpoint + "?casino=1&country=US&level=Inassistível");
+  assert.equal(url.searchParams.get("vote_average.lte"), "6.5");
+  assert.equal(url.searchParams.get("with_origin_country"), "IN");
+  assert.equal(url.searchParams.get("vote_count.gte"), "25");
   await call(endpoint + "?id=550");
   assert.equal(url.pathname, "/3/movie/550");
   assert.equal(
@@ -213,4 +217,24 @@ test("Cassino Indiano e medidor de sofrimento", () => {
   assert.equal(cards.length, 7);
   assert.ok(cards.every((m) => eligible(m, true, { country: "India" })));
   assert.deepEqual([4.5, 3.2, 1.8].map(pain), [5.5, 6.8, 8.2]);
+});
+import { casinoTier, spectacle, indianEvents } from "./casino.ts";
+import { events } from "./session.ts";
+test("Cassino mantém a faixa exclusiva e o bingo independente", () => {
+  const m = {
+    ...catalog[0],
+    country: "India",
+    score: 6.5,
+    votes: 25,
+    genres: "Action",
+  };
+  const f = { casino: "1", country: "India" };
+  assert.ok(eligible(m, true, f));
+  assert.ok(!eligible(m, true, {}));
+  assert.ok(!eligible({ ...m, score: 6.51 }, true, f));
+  assert.ok(!eligible({ ...m, country: "Japan" }, true, f));
+  assert.ok(!eligible({ ...m, votes: 24 }, true, f));
+  assert.ok(spectacle(m));
+  assert.equal(new Set([1, 2, 4, 6].map((n) => casinoTier(n).label)).size, 4);
+  assert.equal(new Set(indianEvents).size, events.length);
 });
