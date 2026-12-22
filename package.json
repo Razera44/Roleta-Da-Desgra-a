@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node --test test.mjs",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "dev:vercel": "vercel dev"
   },
   "keywords": [],
