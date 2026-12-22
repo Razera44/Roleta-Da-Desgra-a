@@ -243,7 +243,7 @@ em {
 .tabs button {
   padding: 0 25px;
   border-radius: 50px;
-  min-height: 43px;
+  min-height: 44px;
 }
 .tabs [aria-pressed="true"],
 .primary {
@@ -504,7 +504,7 @@ h3 {
   font-size: 13px;
   padding: 0 10px;
 }
-@media (max-width: 800px) {
+@media (max-width: 1000px) {
   header {
     height: 64px;
     font-size: 12px;
@@ -512,7 +512,7 @@ h3 {
   nav {
     position: static;
     transform: none;
-    gap: 9px;
+    gap: 0;
   }
   nav span {
     display: none;
@@ -524,7 +524,7 @@ h3 {
     gap: 4px;
   }
   header > div button {
-    width: 30px;
+    width: 44px;
     border: none;
     background: transparent;
   }
@@ -573,5 +573,187 @@ h3 {
   *:after {
     animation: none !important;
     transition: none !important;
+  }
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.duo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duo {
+  max-width: 28vw;
+}
+article {
+  overflow-wrap: anywhere;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+@media (max-width: 1000px) {
+  header {
+    padding-inline: 2vw;
+  }
+  header .duo {
+    max-width: min(40%, calc(96vw - 224px));
+  }
+  header > div {
+    gap: 0;
+  }
+  button,
+  .actions a {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  nav button,
+  .close {
+    width: 44px;
+  }
+  .tabs button {
+    padding-inline: clamp(6px, calc(10vw - 27px), 16px);
+  }
+  .hero {
+    width: 100%;
+  }
+  h1 {
+    font-size: min(11.6vw, 90px);
+  }
+  select,
+  input:not([type="checkbox"]) {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  label {
+    min-width: 0;
+  }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+  dialog {
+    max-height: 92dvh;
+  }
+  .close {
+    top: 9px;
+    right: 9px;
+  }
+  .actions > * {
+    flex: auto;
+  }
+  footer {
+    padding-bottom: env(safe-area-inset-bottom);
+    height: auto;
+    min-height: 56px;
+  }
+}
+@media (max-width: 440px) {
+  .duo span {
+    display: none;
+  }
+  .duo span + svg {
+    width: 14px;
+  }
+  header .duo {
+    padding-inline: 10px;
+  }
+  header {
+    padding-inline: 4vw;
+  }
+  nav {
+    flex: 1;
+    justify-content: space-evenly;
+  }
+  .tabs button {
+    font-size: clamp(12px, 3.55vw, 14px);
+  }
+}
+@media (max-width: 600px) and (max-height: 760px) {
+  .hero {
+    margin-top: clamp(12px, calc(10svh - 45px), 28px);
+  }
+  h1 {
+    margin: 11px 0 14px;
+  }
+  .stage {
+    margin: 34px 0 36px;
+  }
+  main {
+    --pitch: min(44vw, 24svh);
+  }
+  .options {
+    margin-top: 6px;
+  }
+  .spin {
+    height: 53px;
+  }
+  .controls p:empty {
+    min-height: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) and (max-width: 1000px) {
+  main {
+    display: grid;
+    grid-template-columns: max(310px, 46vw) minmax(0, 1fr);
+    grid-template-rows: 54px auto auto auto;
+    --pitch: min(36svh, 19vw);
+  }
+  header,
+  footer {
+    grid-column: 1/-1;
+  }
+  header {
+    height: 54px;
+  }
+  .hero {
+    margin: 10px auto;
+    align-self: end;
+  }
+  .eyebrow {
+    display: none;
+  }
+  h1 {
+    font-size: min(5vw, 52px);
+    margin: 0 0 10px;
+  }
+  .tabs button {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .controls {
+    align-self: start;
+  }
+  .spin {
+    width: 80%;
+    height: 48px;
+    font-size: 23px;
+  }
+  .options {
+    margin-top: 3px;
+  }
+  .controls p {
+    min-height: 20px;
+    font-size: 12px;
+  }
+  .stage {
+    grid-area: 2/2/4/3;
+    margin: 0;
+    clip-path: inset(-30px 0);
+  }
+  footer {
+    min-height: 46px;
+  }
+}
+@media (max-width: 360px) {
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    gap: 8px;
+  }
+  .eyebrow:before,
+  .eyebrow:after {
+    width: 38px;
   }
 }

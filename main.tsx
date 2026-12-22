@@ -273,9 +273,13 @@ function App() {
         ))}
       </div>
       <header>
-        <button className="duo" onClick={() => open("A dupla")}>
+        <button
+          aria-label={"A dupla " + data.names.join(" e ")}
+          className="duo"
+          onClick={() => open("A dupla")}
+        >
           <Users />
-          {data.names.join(" & ")}
+          <span>{data.names.join(" & ")}</span>
           <ChevronDown size={15} />
         </button>
         <nav>
