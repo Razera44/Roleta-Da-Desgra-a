@@ -1,0 +1,240 @@
+.picker {
+  scroll-margin-top: 12px;
+}
+.marquee {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at top, rgba(var(--rgb), 0.22), transparent 75%),
+    #080708;
+  border: 1px solid rgba(var(--rgb), 0.34);
+  padding: 14px 10px 10px;
+}
+.marquee:after,
+.marquee:before {
+  position: absolute;
+  content: "";
+  inset: 4px 10px auto;
+  height: 3px;
+  background: radial-gradient(circle, var(--gold) 1px, transparent 1.6px)
+    center/14px 3px;
+  opacity: 0.7;
+}
+.marquee:after {
+  top: auto;
+  bottom: 4px;
+}
+.cue,
+.cast-title {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  font-weight: 800;
+  text-align: center;
+}
+.window {
+  height: 104px;
+  position: relative;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 23% 77%, transparent);
+}
+.window:before {
+  position: absolute;
+  content: "";
+  inset: 22px 0;
+  border-block: 1px solid rgba(var(--rgb), 0.5);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(var(--rgb), 0.13),
+    transparent
+  );
+}
+.drum {
+  position: absolute;
+  inset: -38px 0 auto;
+  will-change: transform;
+}
+.drum > div,
+.director,
+.cast-count {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.window b {
+  font-size: clamp(18px, 5vw, 30px);
+  letter-spacing: -0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.window svg,
+.window small {
+  color: var(--gold);
+  flex: none;
+}
+.window small {
+  font: 700 13px monospace;
+}
+.director,
+.cast-count {
+  position: relative;
+  top: 22px;
+  font-weight: 800;
+}
+.cast-count svg {
+  width: 14px;
+  fill: currentColor;
+}
+.director {
+  color: var(--gold);
+  animation: cast-win 0.55s ease-out;
+}
+.winner {
+  box-shadow: 0 0 24px rgba(var(--rgb), 0.17);
+}
+@keyframes cast-win {
+  from {
+    transform: scale(0.8);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+}
+.cast-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+  letter-spacing: 1px;
+}
+.cast-title span {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #c3bcb6;
+  font-weight: 500;
+}
+.roster {
+  max-height: 32svh;
+  overflow: auto;
+}
+.roster > div {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  margin-block: 5px;
+}
+.roster span {
+  color: var(--gold);
+  font: 14px monospace;
+}
+.roster input:not([type="checkbox"]) {
+  margin: 0;
+  min-width: 0;
+}
+.roster button,
+.add-person,
+.absent button {
+  min-height: 44px;
+  border-radius: 10px;
+  background: #ffffff09;
+}
+.roster button:disabled,
+.picker button:disabled,
+.add-person:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.add-person {
+  margin: 9px 0;
+  width: 100%;
+  border: 1px dashed #ffffff3d;
+  font-size: 14px;
+}
+.absent summary {
+  cursor: pointer;
+  color: #ccc;
+  font-size: 13px;
+}
+.absent button {
+  padding: 0 10px;
+  margin: 5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  .cast-title {
+    display: block;
+    text-align: left;
+  }
+  .cast-title span {
+    display: block;
+  }
+  .cue {
+    letter-spacing: 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .director {
+    animation: none;
+  }
+}
+.picker ~ label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.director b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.1;
+  font-size: clamp(17px, 4.8vw, 25px);
+}
+.winner .director::before,
+.winner .director::after {
+  content: "✦";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  font-size: 11px;
+  text-shadow:
+    -46px -22px var(--gold),
+    -38px 29px #fff,
+    22px -32px #fff,
+    43px 24px var(--gold),
+    58px -5px #fff,
+    -60px 7px var(--gold);
+  color: transparent;
+  animation: sparks 0.9s ease-out both;
+}
+.winner .director::after {
+  rotate: 35deg;
+  animation-delay: 0.1s;
+}
+@keyframes sparks {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    scale: 2.2;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winner .director::before,
+  .winner .director::after {
+    display: none;
+  }
+}

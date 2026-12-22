@@ -5,6 +5,7 @@ export function SessionPanel({
   casino,
   session: s,
   names,
+  active,
   title,
   save,
   back,
@@ -12,6 +13,7 @@ export function SessionPanel({
   casino?: boolean;
   session: Session;
   names: string[];
+  active: number[];
   title: string;
   save: (next: Session) => void;
   back: () => void;
@@ -55,7 +57,7 @@ export function SessionPanel({
       >
         Limpar marcações
       </button>
-      <h3>Desafio da dupla</h3>
+      <h3>Desafio do grupo</h3>
       <p>
         {s.loser === undefined ? "Quem desistir primeiro" : names[s.loser]}{" "}
         {tasks[s.task]}.
@@ -79,9 +81,9 @@ export function SessionPanel({
           </button>
           <p>Quem desistiu primeiro?</p>
           <div className="players">
-            {names.map((name, i) => (
+            {active.map((i) => (
               <button key={i} onClick={() => save({ ...s, loser: i })}>
-                {name}
+                {names[i]}
               </button>
             ))}
           </div>

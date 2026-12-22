@@ -56,12 +56,18 @@ export function stats(d: {
 }) {
   const bad = d.seen.filter((m) => m.score > 0 && m.score <= 4.5);
   const minutes = bad.reduce((sum, m) => sum + (m.minutes || 0), 0);
+  const byFilm = new Map<string, number[]>();
+  for (const [key, value] of Object.entries(d.ratings)) {
+    if (value === "") continue;
+    const id = key.split("-")[0];
+    if (!byFilm.has(id)) byFilm.set(id, []);
+    byFilm.get(id)!.push(Number(value));
+  }
   const pairs = d.seen
     .flatMap((m) => {
-      const a = d.ratings[m.id + "-0"],
-        b = d.ratings[m.id + "-1"];
-      return a && b
-        ? [{ title: m.title, gap: Math.abs(Number(a) - Number(b)) }]
+      const scores = byFilm.get(String(m.id)) || [];
+      return scores.length >= 2
+        ? [{ title: m.title, gap: Math.max(...scores) - Math.min(...scores) }]
         : [];
     })
     .sort((a, b) => b.gap - a.gap);

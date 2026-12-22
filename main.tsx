@@ -1,3 +1,5 @@
+import { CastPicker } from "./CastPicker";
+import { activeIds, nameOf } from "./cast";
 import { lines, casinoTier, spectacle } from "./casino";
 import { SessionPanel } from "./SessionPanel";
 import { newSession, pain, completed, type Session } from "./session";
@@ -81,6 +83,8 @@ function Poster({ m }: { m: Movie }) {
   );
 }
 const defaults = {
+  inactive: [] as number[],
+  director: null as number | null,
   unlocked: [] as string[],
   preferTrash: true,
   names: ["Amigo 1", "Amigo 2"],
@@ -135,7 +139,6 @@ function App() {
     [panel, open] = useState(""),
     [movie, show] = useState<Movie>(),
     [filters, filter] = useState<Filters>({}),
-    [who, choose] = useState(""),
     [copied, copy] = useState(false);
   const rail = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
@@ -147,6 +150,13 @@ function App() {
   const activeFilters = casino
     ? { ...filters, country: "India", casino: "1", level: "" }
     : filters;
+  const roster = activeIds(data);
+  const groupLabel =
+    data.director !== null
+      ? nameOf(data, data.director) + " escolhe"
+      : roster.length === 2
+        ? roster.map((i) => nameOf(data, i)).join(" & ")
+        : roster.length + " participantes";
   const summary = stats(data);
   const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
   useEffect(() => {
@@ -407,12 +417,12 @@ function App() {
       </div>
       <header>
         <button
-          aria-label={"A dupla " + data.names.join(" e ")}
+          aria-label={"Participantes · " + groupLabel}
           className="duo"
-          onClick={() => open("A dupla")}
+          onClick={() => open("Quem escolhe?")}
         >
           <Users />
-          <span>{data.names.join(" & ")}</span>
+          <span>{groupLabel}</span>
           <ChevronDown size={15} />
         </button>
         <nav>
@@ -512,7 +522,7 @@ function App() {
         <p role="status">{message}</p>
       </div>
       <footer>
-        <button onClick={() => open("A dupla")}>
+        <button onClick={() => open("Quem escolhe?")}>
           <Ticket /> Quem escolhe?
         </button>
         <button onClick={() => open("Estatísticas")}>
@@ -565,6 +575,7 @@ function App() {
                 title={m.title}
                 session={data.sessions[sessionKey]}
                 names={data.names}
+                active={roster}
                 save={(next) => saveSession(sessionKey, next)}
                 back={() => result(m)}
               />
@@ -595,7 +606,7 @@ function App() {
                 {data.names
                   .map(
                     (n, i) =>
-                      n +
+                      nameOf(data, i) +
                       " (" +
                       Object.values(data.sessions).filter((s) => s.loser === i)
                         .length +
@@ -636,40 +647,19 @@ function App() {
               </p>
             </>
           )}
-          {panel === "A dupla" && (
+          {panel === "Quem escolhe?" && (
             <>
-              {data.names.map((name, i) => (
-                <label key={i}>
-                  Participante {i + 1}
-                  <input
-                    value={name}
-                    maxLength={12}
-                    onChange={(e) => {
-                      choose("");
-                      patch({
-                        names: data.names.map((n, j) =>
-                          i === j ? e.target.value : n,
-                        ),
-                      });
-                    }}
-                    onBlur={() => {
-                      if (!name.trim())
-                        patch({
-                          names: data.names.map((n, j) =>
-                            i === j ? defaults.names[j] : n,
-                          ),
-                        });
-                    }}
-                  />
-                </label>
-              ))}
-              <button
-                className="primary"
-                onClick={() => choose(pick(data.names))}
-              >
-                <Dices /> Sortear quem escolhe
-              </button>
-              {who && <h3>{who} escolhe hoje!</h3>}
+              <CastPicker
+                cast={data}
+                save={patch}
+                vibrate={data.vibration}
+                play={(hz, duration) => {
+                  if (!prefs.current.sound || !window.AudioContext) return;
+                  audio ??= new AudioContext();
+                  if (audio.state === "suspended") void audio.resume();
+                  tone(hz, duration);
+                }}
+              />
               {typeof navigator.vibrate === "function" && (
                 <label className="flex items-center gap-2">
                   <input
@@ -680,7 +670,7 @@ function App() {
                   Vibrar durante o sorteio
                 </label>
               )}
-              <p>Desistências da dupla · {data.refused}</p>
+              <p>Desistências do grupo · {data.refused}</p>
             </>
           )}
           {panel === "Filtros" && (
@@ -965,6 +955,7 @@ function App() {
               {seen && (
                 <div className="grid grid-cols-2 gap-3">
                   {data.names.map((name, i) => {
+                    if (data.inactive.includes(i)) return null;
                     const k = m.id + "-" + i;
                     return (
                       <label key={k}>
@@ -998,7 +989,7 @@ function App() {
                     return;
                   }
                   patch({ refused: data.refused + 1 });
-                  msg("Desistências da dupla · " + (data.refused + 1));
+                  msg("Desistências do grupo · " + (data.refused + 1));
                   open("");
                 }}
               >

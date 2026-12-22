@@ -1,6 +1,6 @@
 # Cinema ou Sofrimento
 
-Roleta para duas pessoas, feita com React, TypeScript, Vite, Tailwind, GSAP e Lucide. Uso pessoal e não comercial no plano Hobby da Vercel. Os nomes, favoritos, notas, filmes assistidos e até mil sorteios ficam no navegador de cada dispositivo. Um link com `?filme=ID` compartilha o filme e, quando aplicável, o modo Cassino Indiano.
+Roleta para duas ou mais pessoas, feita com React, TypeScript, Vite, Tailwind, GSAP e Lucide. Uso pessoal e não comercial no plano Hobby da Vercel. Os nomes, favoritos, notas, filmes assistidos e até mil sorteios ficam no navegador de cada dispositivo. Um link com `?filme=ID` compartilha o filme e, quando aplicável, o modo Cassino Indiano.
 
 ## Publicar na Vercel
 
@@ -48,8 +48,12 @@ A Roleta Russa reúne cinco títulos diferentes de Cinema e um de Sofrimento. Ca
 
 ## Efeitos da revelação
 
-Os sorteios abrem cortinas sobre o resultado. Notas a partir de 8,5 recebem confetes dourados e notas abaixo de 3,5 recebem interferência de TV. O controle de som ativa o toque de cada raridade. Em navegadores com suporte à vibração, abra A dupla e marque Vibrar durante o sorteio. Movimento reduzido desativa as animações e a vibração. Abrir o histórico não reproduz a revelação.
+Os sorteios abrem cortinas sobre o resultado. Notas a partir de 8,5 recebem confetes dourados e notas abaixo de 3,5 recebem interferência de TV. O controle de som ativa o toque de cada raridade. Em navegadores com suporte à vibração, abra Quem escolhe? e marque Vibrar durante o sorteio. Movimento reduzido desativa as animações e a vibração. Abrir o histórico não reproduz a revelação.
 
 ## Sessões de Sofrimento
 
 O Cassino Indiano é um modo independente. Ele aceita filmes da Índia com até 6,5 e pelo menos 25 votos. País e nível de Sofrimento são ignorados. Ação, fantasia e indícios de efeitos especiais recebem peso 4. O Bingo Indiano tem cartelas próprias. O catálogo local contém apenas os títulos indianos disponíveis no recorte histórico. O medidor é uma brincadeira calculada como 10 menos a nota do TMDB, com uma casa decimal. Na ficha do filme, abra Bingo Trash e desafio. Marque três acontecimentos em linha, coluna ou diagonal. A dupla pode trocar a tarefa antes de registrar quem desistiu primeiro. O registro conta uma única vez e pode ser desfeito. Volte pelo histórico para continuar a cartela do filme neste navegador.
+
+## Quem escolhe?
+
+Abra o menu de participantes ou use o botão no rodapé. Adicione nomes e mantenha pelo menos duas pessoas ativas. Cada pessoa ativa tem uma chance igual de escolher o filme. O botão de menos coloca a pessoa em Fora do sorteio. Use o botão de mais para trazê-la de volta com as mesmas notas e desafios. Editar um nome renomeia o participante existente. A maior diferença de notas considera todas as avaliações salvas, inclusive as de quem ficou fora da rodada atual.

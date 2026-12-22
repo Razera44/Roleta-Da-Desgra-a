@@ -238,3 +238,29 @@ test("Cassino mantém a faixa exclusiva e o bingo independente", () => {
   assert.equal(new Set([1, 2, 4, 6].map((n) => casinoTier(n).label)).size, 4);
   assert.equal(new Set(indianEvents).size, events.length);
 });
+import { activeIds, drawPlan } from "./cast.ts";
+test("Sorteio mantém as posições das pessoas e centraliza cada vencedor", (t) => {
+  const ids = activeIds({
+    names: ["A", "B", "C", "D"],
+    inactive: [1],
+    director: null,
+  });
+  assert.deepEqual(ids, [0, 2, 3]);
+  const random = t.mock.method(Math, "random", () => 0.5);
+  for (const [index, id] of ids.entries()) {
+    random.mock.mockImplementationOnce(() => (index + 0.5) / ids.length);
+    const plan = drawPlan(ids);
+    assert.equal(plan.winner, id);
+    assert.equal(plan.slots[plan.steps + 1], id);
+    assert.ok(!plan.slots.includes(1));
+  }
+});
+test("Maior discordância inclui os novos participantes", () => {
+  const d = {
+    seen: [{ id: 7, title: "Teste" }],
+    history: [],
+    unlocked: [],
+    ratings: { "7-0": "4", "7-1": "", "7-2": "0", "7-5": "10" },
+  };
+  assert.equal(stats(d).split.gap, 10);
+});
