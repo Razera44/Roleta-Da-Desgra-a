@@ -45,3 +45,7 @@ Em Filtros, a preferência “Priorizar filmes tão ruins que fazem rir” fica 
 ## Roleta Russa e estatísticas
 
 A Roleta Russa reúne cinco títulos diferentes de Cinema e um de Sofrimento. Cada título tem uma chance em seis. Se os filtros forem restritivos demais, ajuste a seleção. A raridade é uma classificação divertida baseada na nota TMDB. O botão Estatísticas no rodapé reúne os dados da dupla e sete conquistas permanentes neste navegador. O total de desistências é compartilhado.
+
+## Efeitos da revelação
+
+Os sorteios abrem cortinas sobre o resultado. Notas a partir de 8,5 recebem confetes dourados e notas abaixo de 3,5 recebem interferência de TV. O controle de som ativa o toque de cada raridade. Em navegadores com suporte à vibração, abra A dupla e marque Vibrar durante o sorteio. Movimento reduzido desativa as animações e a vibração. Abrir o histórico não reproduz a revelação.

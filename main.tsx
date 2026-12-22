@@ -1,3 +1,4 @@
+import { Reveal } from "./Reveal";
 import { rarity, stats } from "./progress";
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -79,6 +80,7 @@ const defaults = {
   preferTrash: true,
   names: ["Amigo 1", "Amigo 2"],
   sound: false,
+  vibration: false,
   avoid: true,
   history: [] as Movie[],
   favorites: [] as Movie[],
@@ -125,6 +127,9 @@ function App() {
     [copied, copy] = useState(false);
   const rail = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
+  const [reveal, setReveal] = useState(false);
+  const prefs = useRef(data);
+  prefs.current = data;
   const summary = stats(data);
   const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
   useEffect(() => {
@@ -139,6 +144,7 @@ function App() {
   useEffect(() => {
     if (panel) {
       dialog.current?.showModal();
+      if (dialog.current) dialog.current.scrollTop = 0;
       if (!reduced())
         gsap.fromTo(
           dialog.current,
@@ -154,7 +160,8 @@ function App() {
         m ? result(m) : msg("Filme indisponível no catálogo local."),
       );
   }, []);
-  function result(m: Movie) {
+  function result(m: Movie, fresh = false) {
+    setReveal(fresh);
     show(m);
     copy(false);
     open("Filme");
@@ -213,12 +220,22 @@ function App() {
     const finalFrame = sequence.slice(end, end + 7);
     const el = rail.current!;
     const progress = { steps: start };
-    let previous = start;
+    let previous = start,
+      lastPulse = 0;
     function renderStep() {
       const step = Math.round(progress.steps);
       el.style.transform =
         "translateX(calc(var(--pitch) * " + -progress.steps + "))";
-      if (step !== previous && data.sound)
+      if (
+        step !== previous &&
+        prefs.current.vibration &&
+        !reduced() &&
+        performance.now() - lastPulse > 160
+      ) {
+        navigator.vibrate?.(9);
+        lastPulse = performance.now();
+      }
+      if (step !== previous && prefs.current.sound)
         tone(mode >= 2 ? 330 : suffering ? 155 : 540);
       previous = step;
     }
@@ -252,15 +269,13 @@ function App() {
         ? { ...full, plot: full.plot || choice.plot }
         : { ...choice };
     if (mode === 3) winner.russian = true;
-    if (data.sound)
-      (rarity(winner.score)?.notes || [440]).forEach((hz, i) =>
-        window.setTimeout(() => tone(hz, 0.38), i * 115),
-      );
+    if (prefs.current.vibration && !reduced())
+      navigator.vibrate?.(suffering ? [42, 65, 42] : [20, 45, 65]);
     if (suffering && data.preferTrash)
       winner.reason = trashReason(choice) || undefined;
     patch({ history: [winner, ...data.history].slice(0, 1000) });
     msg(online ? "" : "Catálogo local · TMDB");
-    result(winner);
+    result(winner, true);
     spin(false);
   }
   function toggle(k: "favorites" | "seen", m: Movie) {
@@ -447,6 +462,9 @@ function App() {
           if (e.target === dialog.current) open("");
         }}
       >
+        {panel === "Filme" && reveal && m && (
+          <Reveal score={m.score} sound={data.sound ? audio : undefined} />
+        )}
         <article>
           <button
             className="close"
@@ -541,6 +559,16 @@ function App() {
                 <Dices /> Sortear quem escolhe
               </button>
               {who && <h3>{who} escolhe hoje!</h3>}
+              {typeof navigator.vibrate === "function" && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={data.vibration}
+                    onChange={(e) => patch({ vibration: e.target.checked })}
+                  />
+                  Vibrar durante o sorteio
+                </label>
+              )}
               <p>Desistências da dupla · {data.refused}</p>
             </>
           )}
