@@ -1,5 +1,5 @@
-import raw from "./catalog.json";
-import { eligible, pick, type Movie, type Filters } from "./rules";
+import raw from "./catalog.json" with { type: "json" };
+import { eligible, pick, type Movie, type Filters } from "./rules.ts";
 export const catalog: Movie[] = raw;
 export const genres: Record<string, number> = {
   Action: 28,
@@ -46,12 +46,28 @@ const curated = [
   205321, 17473, 22293, 116977, 496320, 180680, 273505, 396643, 14164, 10214,
   5491, 13805,
 ];
-export function initial(bad: boolean) {
-  return (
-    bad
-      ? [415, 10214, 14164, 205321, 17473, 536869, 71880]
-      : [603, 680, 155, 157336, 550, 76341, 27205]
-  ).map((id) => catalog.find((m) => m.id === id)!);
+function shuffle<T>(items: T[]) {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+export function initial(bad: boolean, surprise = false) {
+  const sample = (mode: boolean) =>
+    shuffle(catalog.filter((m) => eligible(m, mode, {}))).slice(0, 7);
+  const first = sample(bad);
+  if (!surprise) return first;
+  const other = sample(!bad);
+  return first.map((m, i) => (i % 2 ? other[i] : m));
+}
+export function reel(list: Movie[], winner: Movie) {
+  const others = shuffle(list.filter((m) => m.id !== winner.id));
+  if (!others.length) return Array<Movie>(28).fill(winner);
+  const next = Array.from({ length: 27 }, (_, i) => others[i % others.length]);
+  next.splice(24, 0, winner);
+  return next;
 }
 async function request(params: Filters) {
   const response = await fetch("/api/movies?" + new URLSearchParams(params), {
@@ -91,42 +107,103 @@ export async function detail(id: number) {
     return catalog.find((m) => m.id === id);
   }
 }
+
+// Keep page counts and a shuffled queue per filter set. HTTP caching handles individual pages.
+type Discovery = {
+  expires: number;
+  first: Movie[];
+  count: number;
+  remaining: number[];
+  last: number;
+};
+const searches = new Map<string, Discovery>();
+async function discover(bad: boolean, f: Filters, skip: Set<number>) {
+  const params: Filters = { bad: bad ? "1" : "0" };
+  for (const [k, v] of Object.entries({
+    level: bad ? f.level : "",
+    genre: genres[f.genre],
+    country: countries[f.country],
+    lang: f.lang,
+    decade: f.decade,
+    time: f.time,
+  })) {
+    if (v) params[k] = String(v);
+  }
+  const key = JSON.stringify(params);
+  const parsePage = (rows: any[]): Movie[] =>
+    rows
+      .filter((x) => x.poster_path && !x.adult && !x.video)
+      .map(parse)
+      .filter((m) => eligible(m, bad, { level: f.level }));
+  let search = searches.get(key);
+  if (!search || search.expires < Date.now()) {
+    const data = await request(params);
+    search = {
+      expires: Date.now() + 3600000,
+      first: parsePage(data.results),
+      count: Math.min(500, data.total_pages),
+      remaining: [],
+      last: 0,
+    };
+    if (searches.size >= 32) searches.delete(searches.keys().next().value!);
+    searches.set(key, search);
+  }
+  const available = (rows: Movie[]) => rows.filter((m) => !skip.has(m.id));
+  const popular = available(search.first);
+  // Limit extra lookups for narrow filters or exhausted pages.
+  for (let attempt = 0; attempt < Math.min(search.count, 2); attempt++) {
+    if (!search.remaining.length) {
+      search.remaining = shuffle(
+        Array.from({ length: search.count }, (_, i) => i + 1),
+      );
+      if (search.count > 1 && search.remaining.at(-1) === search.last)
+        search.remaining.unshift(search.remaining.pop()!);
+    }
+    const page = search.remaining.pop()!;
+    search.last = page;
+    const batch =
+      page === 1
+        ? popular
+        : available(
+            parsePage(
+              (await request({ ...params, page: String(page) })).results,
+            ),
+          );
+    if (batch.length) {
+      const choice = pick(
+        page !== 1 && popular.length && Math.random() < 0.15 ? popular : batch,
+      );
+      return { choice, list: [...batch, ...popular] };
+    }
+  }
+  return { choice: pick(popular), list: popular };
+}
 export async function pool(bad: boolean, f: Filters, skip: Set<number>) {
   const local = catalog.filter((m) => eligible(m, bad, f) && !skip.has(m.id));
-  let live: Movie[] = [];
-  try {
-    const params = {
-      ...f,
-      level: bad ? f.level || "" : "",
-      bad: bad ? "1" : "0",
-      genre: String(genres[f.genre] || ""),
-      country: countries[f.country] || "",
-    };
-    let data = await request(params);
-    const pages = Math.min(500, data.total_pages);
-    // Reuse a discovery page for several draws before requesting another.
-    const available = data.results.filter(
-      (m: { poster_path: string; id: number }) => m.poster_path && !skip.has(m.id),
-    );
-    if (pages > 1 && available.length < 5) {
-      const more = await request({
-        ...params,
-        page: String(2 + Math.floor(Math.random() * (pages - 1))),
-      });
-      data.results.push(...more.results);
-    }
-    live = data.results
-      .map(parse)
-      .filter(
-        (m: Movie) =>
-          m.poster && !skip.has(m.id) && eligible(m, bad, { level: f.level }),
-      );
-  } catch {}
   const extra = local.filter((m) => curated.includes(m.id));
-  const list = live.length ? [...live, ...extra] : local;
-  return {
-    list,
-    choice: pick(extra.length && Math.random() < 0.18 ? extra : list),
-    online: !!live.length,
-  };
+  try {
+    const india = bad && !f.country && !f.lang && Math.random() < 0.2;
+    let group = await discover(
+      bad,
+      india ? { ...f, country: "India" } : f,
+      skip,
+    );
+    if (india && !group.choice) group = await discover(bad, f, skip);
+    if (group.choice) {
+      const unique = new Map(
+        [...group.list, ...shuffle(extra).slice(0, 3)].map((m) => [m.id, m]),
+      );
+      return {
+        list: [...unique.values()],
+        choice:
+          !india && extra.length && Math.random() < 0.08
+            ? pick(extra)
+            : group.choice,
+        online: true,
+      };
+    }
+  } catch {
+    /* Falha da API ou token ausente. */
+  }
+  return { list: local, choice: pick(local), online: false };
 }

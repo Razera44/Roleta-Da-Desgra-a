@@ -31,6 +31,7 @@ import "./style.css";
 import {
   catalog,
   initial,
+  reel,
   pool,
   detail,
   countries,
@@ -151,11 +152,7 @@ function App() {
     setMode(i);
     setBad(i === 1);
     msg("");
-    setStrip(
-      i === 2
-        ? initial(false).map((m, j) => (j % 2 ? initial(true)[j] : m))
-        : initial(i === 1),
-    );
+    setStrip(initial(i === 1, i === 2));
     if (!reduced())
       gsap.fromTo(
         ".stage",
@@ -186,14 +183,7 @@ function App() {
       return;
     }
     const details = online ? detail(choice.id) : Promise.resolve(choice);
-    const sequence = [
-      ...strip,
-      ...Array.from({ length: 24 }, () => pick(list)),
-      choice,
-      pick(list),
-      pick(list),
-      pick(list),
-    ];
+    const sequence = [...strip, ...reel(list, choice)];
     flushSync(() => {
       setBad(suffering);
       setStrip(sequence);

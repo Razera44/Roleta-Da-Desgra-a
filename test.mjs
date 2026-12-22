@@ -67,3 +67,58 @@ test("Function limita métodos, protege o token e habilita cache", async (t) => 
     "videos,watch/providers",
   );
 });
+import { initial, pool, reel } from "./movies.ts";
+test("Pôsteres únicos e vencedor centralizado", () => {
+  for (const bad of [false, true]) {
+    const list = initial(bad);
+    assert.equal(new Set(list.map((m) => m.id)).size, 7);
+    assert.ok(list.every((m) => eligible(m, bad, {})));
+    const strip = reel(list, list[0]);
+    assert.equal(strip.at(-4), list[0]);
+    assert.equal(new Set(strip.slice(-7)).size, 7);
+  }
+});
+test("Percorre páginas sem repetição e preserva filtros e histórico", async (t) => {
+  const pages = [];
+  t.mock.method(Math, "random", () => 0.55);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const q = new URL(url, "http://local").searchParams;
+    const page = Number(q.get("page") || 1);
+    pages.push(page);
+    assert.equal(q.get("country"), "IN");
+    return Response.json({
+      total_pages: 4,
+      results: [0, 1].map((i) => ({
+        id: page * 10 + i,
+        poster_path: "/a.jpg",
+        vote_average: 8,
+        vote_count: 800,
+      })),
+    });
+  });
+  const skip = new Set([10, 20, 30, 40]);
+  const winners = new Set();
+  for (let i = 0; i < 4; i++) {
+    const group = await pool(false, { country: "India" }, skip);
+    assert.ok(group.online);
+    assert.ok(group.list.every((m) => !skip.has(m.id)));
+    winners.add(group.choice.id);
+    skip.add(group.choice.id);
+  }
+  assert.deepEqual(pages.sort(), [1, 2, 3, 4]);
+  assert.equal(winners.size, 4);
+});
+test("Mantém nível e país quando a API cai", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 502 }),
+  );
+  const filters = { country: "India", level: "Ruim" };
+  const group = await pool(true, filters, new Set());
+  assert.ok(
+    !group.online &&
+      group.list.length &&
+      group.list.every((m) => eligible(m, true, filters)),
+  );
+});
