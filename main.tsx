@@ -540,7 +540,9 @@ function App() {
                 </label>
               )}
               <div className="flex gap-4">
-                <button onClick={() => filter({})}>Limpar</button>
+                <button className="shrink-0 whitespace-nowrap px-2" onClick={() => filter({})}>
+                  Limpar
+                </button>
                 <button className="primary" onClick={() => open("")}>
                   Concluir
                 </button>
