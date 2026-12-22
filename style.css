@@ -67,9 +67,6 @@ main.bad {
   pointer-events: none;
 }
 .bad h1 {
-  text-shadow:
-    3px 1px #ac1144,
-    -3px -1px #6942a4;
   animation: glitch 5s infinite;
 }
 .surprise {
@@ -211,22 +208,67 @@ h1 {
   line-height: 1;
   margin: 16px 0 19px;
   letter-spacing: 0.006em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  white-space: nowrap;
+  isolation: isolate;
 }
+h1 span,
 h1 b {
   font-weight: 400;
-  background: linear-gradient(
-    #fff2cc 3%,
-    var(--gold) 55%,
-    rgba(var(--rgb), 0.82)
-  );
+  background: linear-gradient(#fff 15%, #fff9eb 52%, #d7c9b6 91%);
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0.032em 0.01em #0009);
 }
-em {
-  font: italic 0.46em Georgia;
-  vertical-align: 19%;
-  margin: 0 0.03em;
-  color: #f8ecdb;
+h1 b {
+  background-image: linear-gradient(
+    176deg,
+    #fff4d5 1%,
+    var(--gold) 46%,
+    rgb(var(--rgb)) 90%
+  );
+  transform: skewX(-7deg);
+  filter: drop-shadow(0 0.03em 0.01em #0008)
+    drop-shadow(0 0 0.16em rgba(var(--rgb), 0.18));
+}
+.bad h1 b {
+  filter: drop-shadow(0.025em 0.01em #a61143)
+    drop-shadow(-0.022em -0.01em #61357b);
+}
+h1 em {
+  position: relative;
+  font:
+    900 max(10px, 0.212em)/1 "Manrope Variable",
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  color: #170e09;
+  background: var(--gold);
+  padding: 0.28em 0.39em 0.32em;
+  border-radius: 0.22em;
+  transform: rotate(-9deg);
+  box-shadow: 0 0 1em rgba(var(--rgb), 0.2);
+}
+h1 em:before,
+h1 em:after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  height: 1.02em;
+  left: 50%;
+  bottom: 120%;
+  background: linear-gradient(transparent, var(--gold));
+  transform: rotate(25deg);
+  transform-origin: bottom;
+}
+h1 em:after {
+  top: 120%;
+  transform: rotate(25deg);
+  transform-origin: top;
+  background: linear-gradient(var(--gold), transparent);
 }
 .tabs {
   background: #0d0c0be3;

@@ -463,7 +463,7 @@ function App() {
           <Clapperboard size={17} /> ROLETA DE FILMES
         </div>
         <h1>
-          Cinema <em>ou</em> <b>Sofrimento</b>
+          <span>Cinema</span> <em>ou</em> <b>Sofrimento</b>
         </h1>
         <div className="tabs">
           {[Popcorn, Skull, Shuffle, Dice6, Sparkles].map((Icon, i) => (
