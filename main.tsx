@@ -33,6 +33,7 @@ import {
   initial,
   trashReason,
   reel,
+  spinPlan,
   pool,
   detail,
   countries,
@@ -185,30 +186,44 @@ function App() {
       return;
     }
     const details = online ? detail(choice.id) : Promise.resolve(choice);
-    const sequence = [...strip, ...reel(list, choice)];
+    const slots = reel(list, choice);
+    const { reverse, start, end, phases } = spinPlan(slots.length);
+    const sequence = reverse
+      ? [...slots.reverse(), ...strip]
+      : [...strip, ...slots];
+    const finalFrame = sequence.slice(end, end + 7);
+    const el = rail.current!;
+    const progress = { steps: start };
+    let previous = start;
+    function renderStep() {
+      const step = Math.round(progress.steps);
+      el.style.transform =
+        "translateX(calc(var(--pitch) * " + -progress.steps + "))";
+      if (step !== previous && data.sound)
+        tone(mode === 2 ? 330 : suffering ? 155 : 540);
+      previous = step;
+    }
+    if (!reduced()) {
+      flushSync(() => {
+        setBad(mode === 1);
+        setStrip(sequence);
+        msg(
+          mode === 2
+            ? "Cinema ou sofrimento?"
+            : suffering
+              ? pick(jokes)
+              : "A sorte está lançada…",
+        );
+      });
+      renderStep();
+      const timeline = gsap.timeline({ paused: true, onUpdate: renderStep });
+      for (const phase of phases) timeline.to(progress, phase);
+      await timeline.play();
+    }
     flushSync(() => {
+      setStrip(finalFrame);
       setBad(suffering);
-      setStrip(sequence);
-      msg(suffering ? pick(jokes) : "A sorte está lançada…");
     });
-    const el = rail.current!,
-      progress = { steps: 0 };
-    let previous = 0;
-    await gsap.to(progress, {
-      steps: sequence.length - 7,
-      duration: reduced() ? 0 : suffering ? 5.6 : 5,
-      ease: "power3.inOut",
-      onUpdate() {
-        const step = Math.round(progress.steps);
-        el.style.transform =
-          "translateX(calc(var(--pitch) * -" + progress.steps + "))";
-        if (step !== previous) {
-          if (data.sound) tone(suffering ? 155 : 540);
-          previous = step;
-        }
-      },
-    });
-    flushSync(() => setStrip(sequence.slice(-7)));
     el.style.transform = "";
     const full = await details;
     const winner =
@@ -540,7 +555,10 @@ function App() {
                 </label>
               )}
               <div className="flex gap-4">
-                <button className="shrink-0 whitespace-nowrap px-2" onClick={() => filter({})}>
+                <button
+                  className="shrink-0 whitespace-nowrap px-2"
+                  onClick={() => filter({})}
+                >
                   Limpar
                 </button>
                 <button className="primary" onClick={() => open("")}>

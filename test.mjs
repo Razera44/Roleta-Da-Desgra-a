@@ -147,3 +147,24 @@ test("Prioridade trash usa indícios de humor, sem depender do país ou da nota"
   assert.equal(chooseMovie([plain, monster], false), plain);
   assert.equal(chooseMovie([plain, monster], true), monster);
 });
+import { spinPlan } from "./movies.ts";
+test("A roleta termina no vencedor em ambas as direções e em cada tipo de parada", (t) => {
+  const random = t.mock.method(Math, "random", () => 0);
+  const current = initial(true);
+  for (const direction of [0.1, 0.9])
+    for (const stop of [0.1, 0.45, 0.9]) {
+      const slots = reel(current, current[2]);
+      const rolls = [direction, stop];
+      random.mock.mockImplementation(() => rolls.shift() ?? 0.5);
+      const plan = spinPlan(slots.length);
+      assert.equal(plan.reverse, direction < 0.35);
+      assert.equal(plan.phases.length, stop < 0.6 ? 4 : 3);
+      const sequence = plan.reverse
+        ? [...slots.reverse(), ...current]
+        : [...current, ...slots];
+      assert.deepEqual(sequence.slice(plan.start, plan.start + 7), current);
+      assert.equal(plan.phases.at(-1).steps, plan.end);
+      assert.equal(sequence[plan.end + 3], current[2]);
+      assert.ok(plan.phases.every((p) => p.duration > 0));
+    }
+});

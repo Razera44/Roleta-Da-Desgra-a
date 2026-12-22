@@ -63,11 +63,72 @@ export function initial(bad: boolean, surprise = false) {
   return first.map((m, i) => (i % 2 ? other[i] : m));
 }
 export function reel(list: Movie[], winner: Movie) {
+  const size = 22 + Math.floor(Math.random() * 19);
   const others = shuffle(list.filter((m) => m.id !== winner.id));
-  if (!others.length) return Array<Movie>(28).fill(winner);
-  const next = Array.from({ length: 27 }, (_, i) => others[i % others.length]);
-  next.splice(24, 0, winner);
-  return next;
+  if (!others.length) return Array<Movie>(size).fill(winner);
+  // Reserve the six neighbors first so the final frame has no duplicates when possible.
+  const neighbors = Array.from(
+    { length: 6 },
+    (_, i) => others[i % others.length],
+  );
+  const lead: Movie[] = [];
+  let bag = others.slice(6);
+  while (lead.length < size - 7) {
+    if (!bag.length) bag = shuffle(others);
+    const previous = lead.at(-1) ?? neighbors[0];
+    if (bag.length > 1 && bag.at(-1)?.id === previous.id)
+      bag.unshift(bag.pop()!);
+    lead.push(bag.pop()!);
+  }
+  return [
+    ...lead.reverse(),
+    ...neighbors.slice(0, 3),
+    winner,
+    ...neighbors.slice(3),
+  ];
+}
+
+export function spinPlan(distance: number) {
+  const reverse = Math.random() < 0.35;
+  const start = reverse ? distance : 0;
+  const end = distance - start;
+  const direction = reverse ? -1 : 1;
+  const roll = Math.random();
+  // Sometimes coast one more slot, sometimes settle back a fraction of a poster.
+  const offset =
+    roll < 0.32
+      ? 0.85 + Math.random() * 0.35
+      : roll < 0.6
+        ? -0.12 - Math.random() * 0.21
+        : 0;
+  const duration = 3.8 + Math.random() * 1.7;
+  const acceleration = 0.12 + Math.random() * 0.15;
+  const braking = 0.48 + Math.random() * 0.17;
+  const cruise = 1 - acceleration - braking;
+  // Integrate a linear ramp, constant velocity and a quadratic deceleration.
+  const speed = (distance - offset) / (acceleration / 2 + cruise + braking / 3);
+  const ramp = start + (direction * speed * acceleration) / 2;
+  const phases = [
+    { steps: ramp, duration: duration * acceleration, ease: "power1.in" },
+    {
+      steps: ramp + direction * speed * cruise,
+      duration: duration * cruise,
+      ease: "none",
+    },
+    {
+      steps: end - direction * offset,
+      duration: duration * braking,
+      ease: "power2.out",
+    },
+  ];
+  if (offset)
+    phases.push({
+      steps: end,
+      duration:
+        offset > 0 ? 0.65 + Math.random() * 0.45 : 0.32 + Math.random() * 0.2,
+      ease: "sine.inOut",
+    });
+  return { reverse, start, end, phases };
 }
 async function request(params: Filters) {
   const response = await fetch("/api/movies?" + new URLSearchParams(params), {
