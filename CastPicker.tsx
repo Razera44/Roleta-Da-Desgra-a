@@ -122,7 +122,7 @@ export function CastPicker({
           </div>
           <div className="window" aria-hidden="true">
             {running ? (
-              <div className="drum" ref={rail}>
+              <div key="drum" className="drum" ref={rail}>
                 {slots.map((id, k) => (
                   <div key={k}>
                     <small>{number(id)}</small>
@@ -131,13 +131,13 @@ export function CastPicker({
                 ))}
               </div>
             ) : ready ? (
-              <div className="director">
+              <div key="director" className="director">
                 <Crown />
                 <b>{display(selected)}</b>
                 <small>{number(selected)}</small>
               </div>
             ) : (
-              <div className="cast-count">
+              <div key="count" className="cast-count">
                 <Star />
                 {ids.length} participantes
                 <Star />

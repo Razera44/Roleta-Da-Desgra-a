@@ -92,15 +92,77 @@
   fill: currentColor;
 }
 .director {
-  color: var(--gold);
-  animation: cast-win 0.55s ease-out;
+  height: auto;
+  min-height: 60px;
+  color: #fff6db;
+  text-shadow: 0 0 18px rgba(var(--rgb), 0.5);
+}
+.winner .window {
+  height: auto;
+  min-height: 104px;
+  padding-block: 22px;
+  mask-image: none;
+}
+.winner .director {
+  top: 0;
+}
+.director svg {
+  fill: rgba(var(--rgb), 0.28);
+  width: 26px;
+  height: 26px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .director b {
+    animation: cast-win 0.65s ease-out;
+  }
+  .director svg {
+    animation: crown-drop 0.8s both;
+  }
+  .winner .window::after {
+    content: "";
+    position: absolute;
+    inset: 23px 0;
+    background: linear-gradient(
+      110deg,
+      transparent 35%,
+      #fff3,
+      transparent 65%
+    );
+    animation: cast-light 0.85s 0.15s both;
+    pointer-events: none;
+  }
+}
+@keyframes cast-light {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes crown-drop {
+  0%,
+  20% {
+    transform: translateY(-44px) rotate(-35deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(4px) rotate(12deg);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(-3px) rotate(-8deg);
+  }
+  100% {
+    transform: none;
+  }
 }
 .winner {
   box-shadow: 0 0 24px rgba(var(--rgb), 0.17);
 }
 @keyframes cast-win {
   from {
-    transform: scale(0.8);
+    transform: translateY(12px) scale(0.65);
   }
   65% {
     transform: scale(1.06);
@@ -180,11 +242,7 @@
     letter-spacing: 1px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .director {
-    animation: none;
-  }
-}
+
 .picker ~ label:has(input[type="checkbox"]) {
   display: flex;
   align-items: center;
