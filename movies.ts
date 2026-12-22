@@ -54,9 +54,9 @@ function shuffle<T>(items: T[]) {
   }
   return out;
 }
-export function initial(bad: boolean, surprise = false) {
+export function initial(bad: boolean, surprise = false, country = "") {
   const sample = (mode: boolean) =>
-    shuffle(catalog.filter((m) => eligible(m, mode, {}))).slice(0, 7);
+    shuffle(catalog.filter((m) => eligible(m, mode, { country }))).slice(0, 7);
   const first = sample(bad);
   if (!surprise) return first;
   const other = sample(!bad);

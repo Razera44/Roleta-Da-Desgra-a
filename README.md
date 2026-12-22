@@ -49,3 +49,7 @@ A Roleta Russa reúne cinco títulos diferentes de Cinema e um de Sofrimento. Ca
 ## Efeitos da revelação
 
 Os sorteios abrem cortinas sobre o resultado. Notas a partir de 8,5 recebem confetes dourados e notas abaixo de 3,5 recebem interferência de TV. O controle de som ativa o toque de cada raridade. Em navegadores com suporte à vibração, abra A dupla e marque Vibrar durante o sorteio. Movimento reduzido desativa as animações e a vibração. Abrir o histórico não reproduz a revelação.
+
+## Sessões de Sofrimento
+
+Ative Cassino Indiano na aba Sofrimento para limitar os sorteios à Índia. Os demais filtros continuam ativos. O medidor é uma brincadeira calculada como 10 menos a nota do TMDB, com uma casa decimal. Na ficha do filme, abra Bingo Trash e desafio. Marque três acontecimentos em linha, coluna ou diagonal. A dupla pode trocar a tarefa antes de registrar quem desistiu primeiro. O registro conta uma única vez e pode ser desfeito. Volte pelo histórico para continuar a cartela do filme neste navegador.

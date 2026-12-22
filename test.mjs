@@ -201,3 +201,16 @@ test("Placar reconhece notas zero e preserva conquistas", () => {
     s.unlocked,
   );
 });
+import { completed, newSession, pain } from "./session.ts";
+test("Bingo identifica linhas, colunas e diagonais sem repetir casas", () => {
+  assert.equal(new Set(newSession().cells).size, 9);
+  assert.equal(completed([0, 1]).length, 0);
+  assert.equal(completed([0, 1, 2, 3, 6, 4, 8]).length, 4);
+  assert.equal(completed([0, 1, 2, 3, 4, 5, 6, 7, 8]).length, 8);
+});
+test("Cassino Indiano e medidor de sofrimento", () => {
+  const cards = initial(true, false, "India");
+  assert.equal(cards.length, 7);
+  assert.ok(cards.every((m) => eligible(m, true, { country: "India" })));
+  assert.deepEqual([4.5, 3.2, 1.8].map(pain), [5.5, 6.8, 8.2]);
+});

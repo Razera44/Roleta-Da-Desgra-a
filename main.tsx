@@ -1,3 +1,5 @@
+import { SessionPanel } from "./SessionPanel";
+import { newSession, pain, completed, type Session } from "./session";
 import { Reveal } from "./Reveal";
 import { rarity, stats } from "./progress";
 import { useState, useRef, useEffect } from "react";
@@ -6,6 +8,7 @@ import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import {
   Clapperboard,
+  Grid3X3,
   History,
   Heart,
   Eye,
@@ -87,6 +90,7 @@ const defaults = {
   seen: [] as Movie[],
   ratings: {} as Record<string, string>,
   refused: 0,
+  sessions: {} as Record<number, Session>,
 };
 function load() {
   try {
@@ -130,6 +134,9 @@ function App() {
   const [reveal, setReveal] = useState(false);
   const prefs = useRef(data);
   prefs.current = data;
+  const [indiaOnly, setIndiaOnly] = useState(false);
+  const casino = mode === 1 && indiaOnly;
+  const activeFilters = casino ? { ...filters, country: "India" } : filters;
   const summary = stats(data);
   const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
   useEffect(() => {
@@ -170,7 +177,7 @@ function App() {
     setMode(i);
     setBad(i === 1);
     msg("");
-    setStrip(initial(i === 1, i >= 2));
+    setStrip(initial(i === 1, i >= 2, i === 1 && indiaOnly ? "India" : ""));
     if (!reduced())
       gsap.fromTo(
         ".stage",
@@ -192,7 +199,7 @@ function App() {
     let group =
       mode === 3
         ? await russianPool(filters, skip, data.preferTrash)
-        : await pool(suffering, filters, skip, data.preferTrash);
+        : await pool(suffering, activeFilters, skip, data.preferTrash);
     if (!group) {
       msg(
         "Faltam filmes para formar o grupo de 5 + 1. Ajuste os filtros ou permita repetições.",
@@ -290,7 +297,21 @@ function App() {
     seen = data.seen.some((x) => x.id === m?.id),
     fav = data.favorites.some((x) => x.id === m?.id);
   const tier = panel === "Filme" && m ? rarity(m.score) : undefined;
-  const count = Object.entries(filters).filter(
+  function saveSession(id: number, next: Session) {
+    const old = data.sessions[id];
+    const delta =
+      Number(next.loser !== undefined) - Number(old?.loser !== undefined);
+    patch({
+      sessions: { ...data.sessions, [id]: next },
+      refused: Math.max(0, data.refused + delta),
+    });
+  }
+  function bingo(movie: Movie) {
+    if (!data.sessions[movie.id]) saveSession(movie.id, newSession());
+    setReveal(false);
+    open("Bingo Trash");
+  }
+  const count = Object.entries(activeFilters).filter(
     ([k, v]) => v && (k !== "level" || mode !== 0),
   ).length;
   function select(
@@ -302,7 +323,8 @@ function App() {
       <label>
         {label}
         <select
-          value={filters[key] || ""}
+          disabled={casino && key === "country"}
+          value={activeFilters[key] || ""}
           onChange={(e) => filter({ ...filters, [key]: e.target.value })}
         >
           <option value="">Qualquer</option>
@@ -396,6 +418,21 @@ function App() {
             </button>
           ))}
         </div>
+        {mode === 1 && (
+          <button
+            className="casino"
+            disabled={busy}
+            aria-pressed={casino}
+            onClick={() => {
+              setIndiaOnly(!casino);
+              msg("");
+              setStrip(casino ? initial(true) : initial(true, false, "India"));
+            }}
+          >
+            <Dice6 />
+            Cassino Indiano <span>{casino ? "Só Índia" : "Ativar"}</span>
+          </button>
+        )}
         {mode === 3 && (
           <div className="odds">
             5 de Cinema · 1 de Sofrimento · chances iguais
@@ -477,6 +514,15 @@ function App() {
             {collections[panel as keyof typeof collections] ||
               (panel === "Filme" ? m?.title : panel)}
           </h2>
+          {panel === "Bingo Trash" && m && data.sessions[m.id] && (
+            <SessionPanel
+              title={m.title}
+              session={data.sessions[m.id]}
+              names={data.names}
+              save={(next) => saveSession(m.id, next)}
+              back={() => result(m)}
+            />
+          )}
           {panel === "Estatísticas" && (
             <>
               <div className="metrics">
@@ -485,6 +531,12 @@ function App() {
                   [data.seen.length, "Assistidos"],
                   [summary.bad, "Sofrimentos"],
                   [data.refused, "Desistências"],
+                  [
+                    Object.values(data.sessions).filter(
+                      (s) => completed(s.marks).length,
+                    ).length,
+                    "Filmes com bingo",
+                  ],
                 ].map(([n, l]) => (
                   <div key={l}>
                     <strong>{n}</strong>
@@ -492,6 +544,19 @@ function App() {
                   </div>
                 ))}
               </div>
+              <p>
+                Desistências em desafios ·{" "}
+                {data.names
+                  .map(
+                    (n, i) =>
+                      n +
+                      " (" +
+                      Object.values(data.sessions).filter((s) => s.loser === i)
+                        .length +
+                      ")",
+                  )
+                  .join(" · ")}
+              </p>
               <p>
                 Tempo em Sofrimento · {Math.floor(summary.minutes / 60)}h{" "}
                 {summary.minutes % 60}min
@@ -653,7 +718,8 @@ function App() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={filters.country === "India"}
+                  disabled={casino}
+                  checked={activeFilters.country === "India"}
                   onChange={(e) =>
                     filter({
                       ...filters,
@@ -676,7 +742,13 @@ function App() {
               <div className="flex gap-4">
                 <button
                   className="shrink-0 whitespace-nowrap px-2"
-                  onClick={() => filter({})}
+                  onClick={() => {
+                    filter({});
+                    if (casino) {
+                      setIndiaOnly(false);
+                      setStrip(initial(true));
+                    }
+                  }}
                 >
                   Limpar
                 </button>
@@ -753,6 +825,26 @@ function App() {
                   <p>{m.plot || "Sinopse indisponível."}</p>
                 </div>
               </div>
+              {m.score > 0 && m.score <= 4.5 && (
+                <div className="pain">
+                  <div>
+                    Sofrimento{" "}
+                    <strong>{pain(m.score).toLocaleString("pt-BR")}/10</strong>
+                  </div>
+                  <meter
+                    min="0"
+                    max="10"
+                    value={pain(m.score)}
+                    aria-label="Sofrimento"
+                  />
+                  <small>10 menos a nota do TMDB</small>
+                  <button className="primary" onClick={() => bingo(m)}>
+                    <Grid3X3 />
+                    {data.sessions[m.id] ? "Continuar bingo" : "Bingo Trash"} e
+                    desafio
+                  </button>
+                </div>
+              )}
               <div className="actions">
                 <a
                   target="_blank"
@@ -836,13 +928,19 @@ function App() {
               <button
                 className="refuse"
                 onClick={() => {
+                  if (m.score <= 4.5 && data.sessions[m.id]) {
+                    bingo(m);
+                    return;
+                  }
                   patch({ refused: data.refused + 1 });
                   msg("Desistências da dupla · " + (data.refused + 1));
                   open("");
                 }}
               >
                 <Skull />
-                Me recuso a assistir isso
+                {m.score <= 4.5 && data.sessions[m.id]?.loser !== undefined
+                  ? "Ver desistência do desafio"
+                  : "Me recuso a assistir isso"}
               </button>
             </>
           )}
