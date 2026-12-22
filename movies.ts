@@ -318,3 +318,38 @@ export async function pool(
   }
   return { list: local, choice: chooseMovie(local, boost), online: false };
 }
+
+// Each position carries exactly one sixth of the probability.
+export function russianRound(good: Movie[], bad: Movie[]) {
+  const films = shuffle([
+    ...new Map(good.map((m) => [m.id, m])).values(),
+  ]).slice(0, 5);
+  const terrible = bad.find((m) => !films.some((g) => g.id === m.id));
+  if (films.length < 5 || !terrible) return;
+  const list = shuffle([...films, terrible]);
+  return { list, choice: pick(list) };
+}
+export async function russianPool(
+  f: Filters,
+  skip: Set<number>,
+  preferTrash: boolean,
+) {
+  const [good, bad] = await Promise.all([
+    pool(false, f, skip),
+    pool(true, f, skip, preferTrash),
+  ]);
+  const valid = (mode: boolean) =>
+    catalog.filter((m) => eligible(m, mode, f) && !skip.has(m.id));
+  const candidates = [...good.list];
+  if (new Set(candidates.map((m) => m.id)).size < 5)
+    candidates.push(...valid(false));
+  const round = russianRound(
+    candidates,
+    bad.choice ? [bad.choice] : valid(true),
+  );
+  if (!round) return;
+  return {
+    ...round,
+    online: round.choice.score <= 4.5 ? bad.online : good.online,
+  };
+}

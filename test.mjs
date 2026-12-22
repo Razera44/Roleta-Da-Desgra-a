@@ -168,3 +168,36 @@ test("A roleta termina no vencedor em ambas as direções e em cada tipo de para
       assert.ok(plan.phases.every((p) => p.duration > 0));
     }
 });
+import { stats, rarity, tiers } from "./progress.ts";
+import { russianRound } from "./movies.ts";
+test("Seis raridades respeitam os limites do TMDB", () => {
+  assert.deepEqual([8.5, 8, 7.5, 4.5, 3.49, 1.99].map(rarity), tiers);
+  assert.equal(rarity(6), undefined);
+});
+test("Roleta Russa exige cinco bons diferentes e um ruim", () => {
+  const good = initial(false).slice(0, 5),
+    bad = initial(true);
+  assert.equal(russianRound([...good.slice(1), good[1]], bad), undefined);
+  assert.equal(russianRound(good, []), undefined);
+  const round = russianRound(good, bad);
+  assert.equal(round.list.filter((m) => m.score <= 4.5).length, 1);
+  assert.equal(round.list.length, 6);
+  assert.ok(round.list.includes(round.choice));
+});
+test("Placar reconhece notas zero e preserva conquistas", () => {
+  const m = { ...catalog[0], id: 1, score: 1.9, minutes: 91, russian: true };
+  const d = {
+    seen: [m],
+    history: [m],
+    ratings: { "1-0": "0", "1-1": "10" },
+    unlocked: [],
+  };
+  const s = stats(d);
+  assert.equal(s.split.gap, 10);
+  assert.equal(s.minutes, 91);
+  assert.equal(s.unlocked.length, 5);
+  assert.deepEqual(
+    stats({ ...d, seen: [], unlocked: s.unlocked }).unlocked,
+    s.unlocked,
+  );
+});

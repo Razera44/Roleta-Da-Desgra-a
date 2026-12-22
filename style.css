@@ -761,3 +761,158 @@ dialog {
   color: var(--gold);
   font-weight: 700;
 }
+.odds {
+  margin: 10px auto -8px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.metrics div {
+  background: #ffffff09;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+.metrics strong {
+  display: block;
+  color: var(--gold);
+  font-size: 23px;
+}
+.badge,
+.rarity {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.badge > :first-child {
+  width: 22px;
+  text-align: center;
+  flex: none;
+}
+.badge small {
+  display: block;
+  color: #ccc;
+}
+.rarity {
+  font-weight: 850;
+  margin: -10px 0 14px;
+  animation-duration: 0.55s;
+  animation-timing-function: ease-out;
+}
+@keyframes award-rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@keyframes award-zoom {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+@keyframes award-slide {
+  from {
+    transform: translateX(-18px);
+    opacity: 0;
+  }
+}
+@keyframes award-tilt {
+  from {
+    transform: rotate(-4deg);
+    opacity: 0;
+  }
+}
+@keyframes award-shake {
+  20%,
+  60% {
+    transform: translateX(6px);
+  }
+  40%,
+  80% {
+    transform: translateX(-5px);
+  }
+}
+@keyframes award-drop {
+  from {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+@media (max-width: 620px), (max-height: 540px) and (max-width: 1000px) {
+  .tabs {
+    border-radius: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(94%, 360px);
+  }
+  .tabs button {
+    border-radius: 11px;
+    padding: 0 4px;
+  }
+  .hero {
+    margin-top: 18px;
+  }
+  h1 {
+    margin: 10px 0 14px;
+  }
+  footer {
+    font-size: 12px;
+    padding-inline: 2%;
+  }
+  footer button {
+    gap: 4px;
+  }
+  .odds {
+    font-size: 12px;
+  }
+}
+@media (max-width: 400px) {
+  footer button svg {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .hero {
+    margin: 4px auto 10px;
+  }
+  .odds {
+    margin: 5px auto 0;
+  }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .eyebrow {
+    display: none;
+  }
+  .hero {
+    margin-top: 5px;
+  }
+  .odds {
+    margin-bottom: 0;
+  }
+  main {
+    --pitch: min(42vw, 22svh);
+  }
+}
+@media (min-width: 1001px) and (max-height: 820px) {
+  .hero {
+    margin-top: 20px;
+  }
+  h1 {
+    font-size: min(7.8vw, 12svh);
+    margin: 10px 0;
+  }
+  main {
+    --pitch: min(15.6vw, 25svh);
+  }
+  .stage {
+    margin: 38px 0;
+  }
+}

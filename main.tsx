@@ -1,3 +1,4 @@
+import { rarity, stats } from "./progress";
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -11,6 +12,8 @@ import {
   VolumeX,
   Maximize,
   Popcorn,
+  Dice6,
+  Trophy,
   Skull,
   Shuffle,
   SlidersHorizontal,
@@ -33,6 +36,7 @@ import {
   initial,
   trashReason,
   reel,
+  russianPool,
   spinPlan,
   pool,
   detail,
@@ -41,7 +45,7 @@ import {
   countryName,
   language,
 } from "./movies";
-import { level, pick, type Movie, type Filters } from "./rules";
+import { eligible, level, pick, type Movie, type Filters } from "./rules";
 const jokes = [
   "A amizade de vocês será testada.",
   "Ainda dá tempo de desistir.",
@@ -71,6 +75,7 @@ function Poster({ m }: { m: Movie }) {
   );
 }
 const defaults = {
+  unlocked: [] as string[],
   preferTrash: true,
   names: ["Amigo 1", "Amigo 2"],
   sound: false,
@@ -100,7 +105,7 @@ function tone(freq: number, time = 0.05) {
   osc.start();
   osc.stop(audio.currentTime + time);
 }
-const modes = ["Cinema", "Sofrimento", "Surpresa"];
+const modes = ["Cinema", "Sofrimento", "Surpresa", "Roleta Russa"];
 const collections = {
   history: "Histórico",
   favorites: "Favoritos",
@@ -120,9 +125,12 @@ function App() {
     [copied, copy] = useState(false);
   const rail = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
+  const summary = stats(data);
   const patch = (p: Partial<typeof defaults>) => save((d) => ({ ...d, ...p }));
   useEffect(() => {
     try {
+      if (summary.unlocked.length > data.unlocked.length)
+        patch({ unlocked: summary.unlocked });
       localStorage.duo = JSON.stringify(data);
     } catch {
       msg("Armazenamento local indisponível.");
@@ -155,7 +163,7 @@ function App() {
     setMode(i);
     setBad(i === 1);
     msg("");
-    setStrip(initial(i === 1, i === 2));
+    setStrip(initial(i === 1, i >= 2));
     if (!reduced())
       gsap.fromTo(
         ".stage",
@@ -174,7 +182,18 @@ function App() {
     const skip = new Set(
       data.avoid ? [...data.history, ...data.seen].map((m) => m.id) : [],
     );
-    let group = await pool(suffering, filters, skip, data.preferTrash);
+    let group =
+      mode === 3
+        ? await russianPool(filters, skip, data.preferTrash)
+        : await pool(suffering, filters, skip, data.preferTrash);
+    if (!group) {
+      msg(
+        "Faltam filmes para formar o grupo de 5 + 1. Ajuste os filtros ou permita repetições.",
+      );
+      spin(false);
+      return;
+    }
+    if (mode === 3) suffering = group.choice.score <= 4.5;
     if (!group.choice && mode === 2) {
       suffering = !suffering;
       group = await pool(suffering, filters, skip, data.preferTrash);
@@ -200,7 +219,7 @@ function App() {
       el.style.transform =
         "translateX(calc(var(--pitch) * " + -progress.steps + "))";
       if (step !== previous && data.sound)
-        tone(mode === 2 ? 330 : suffering ? 155 : 540);
+        tone(mode >= 2 ? 330 : suffering ? 155 : 540);
       previous = step;
     }
     if (!reduced()) {
@@ -208,7 +227,7 @@ function App() {
         setBad(mode === 1);
         setStrip(sequence);
         msg(
-          mode === 2
+          mode >= 2
             ? "Cinema ou sofrimento?"
             : suffering
               ? pick(jokes)
@@ -227,10 +246,16 @@ function App() {
     el.style.transform = "";
     const full = await details;
     const winner =
-      full && full.id === choice.id
+      full &&
+      full.id === choice.id &&
+      eligible(full, suffering, { level: filters.level })
         ? { ...full, plot: full.plot || choice.plot }
         : { ...choice };
-    if (data.sound) tone(suffering ? 88 : 880, 0.65);
+    if (mode === 3) winner.russian = true;
+    if (data.sound)
+      (rarity(winner.score)?.notes || [440]).forEach((hz, i) =>
+        window.setTimeout(() => tone(hz, 0.38), i * 115),
+      );
     if (suffering && data.preferTrash)
       winner.reason = trashReason(choice) || undefined;
     patch({ history: [winner, ...data.history].slice(0, 1000) });
@@ -249,6 +274,7 @@ function App() {
   const m = movie,
     seen = data.seen.some((x) => x.id === m?.id),
     fav = data.favorites.some((x) => x.id === m?.id);
+  const tier = panel === "Filme" && m ? rarity(m.score) : undefined;
   const count = Object.entries(filters).filter(
     ([k, v]) => v && (k !== "level" || mode !== 0),
   ).length;
@@ -277,7 +303,7 @@ function App() {
   const pairs = (arr: string[], fn = (x: string) => x) =>
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
-    <main className={bad ? "bad" : mode === 2 ? "surprise" : ""}>
+    <main className={bad ? "bad" : mode >= 2 ? "surprise" : ""}>
       <div className="dust" aria-hidden>
         {Array.from({ length: 110 }, (_, i) => (
           <i
@@ -343,7 +369,7 @@ function App() {
           Cinema <em>ou</em> <b>Sofrimento</b>
         </h1>
         <div className="tabs">
-          {[Popcorn, Skull, Shuffle].map((Icon, i) => (
+          {[Popcorn, Skull, Shuffle, Dice6].map((Icon, i) => (
             <button
               key={i}
               aria-pressed={i === mode}
@@ -355,6 +381,11 @@ function App() {
             </button>
           ))}
         </div>
+        {mode === 3 && (
+          <div className="odds">
+            5 de Cinema · 1 de Sofrimento · chances iguais
+          </div>
+        )}
       </section>
       <div className="stage">
         <div ref={rail} className="rail">
@@ -391,7 +422,11 @@ function App() {
       </div>
       <footer>
         <button onClick={() => open("A dupla")}>
-          <Ticket /> Quem escolhe hoje?
+          <Ticket /> Quem escolhe?
+        </button>
+        <button onClick={() => open("Estatísticas")}>
+          <Trophy />
+          Estatísticas
         </button>
         <button onClick={() => open("Créditos")}>
           <Film /> Créditos
@@ -399,6 +434,14 @@ function App() {
       </footer>
       <dialog
         ref={dialog}
+        style={
+          tier
+            ? {
+                borderColor: tier.color,
+                boxShadow: "0 0 50px " + tier.color + "40",
+              }
+            : undefined
+        }
         onCancel={() => open("")}
         onClick={(e) => {
           if (e.target === dialog.current) open("");
@@ -416,6 +459,54 @@ function App() {
             {collections[panel as keyof typeof collections] ||
               (panel === "Filme" ? m?.title : panel)}
           </h2>
+          {panel === "Estatísticas" && (
+            <>
+              <div className="metrics">
+                {[
+                  [data.history.length, "Sorteios"],
+                  [data.seen.length, "Assistidos"],
+                  [summary.bad, "Sofrimentos"],
+                  [data.refused, "Desistências"],
+                ].map(([n, l]) => (
+                  <div key={l}>
+                    <strong>{n}</strong>
+                    {l}
+                  </div>
+                ))}
+              </div>
+              <p>
+                Tempo em Sofrimento · {Math.floor(summary.minutes / 60)}h{" "}
+                {summary.minutes % 60}min
+              </p>
+              {summary.split && (
+                <p>
+                  Maior diferença de notas · {summary.split.title} (
+                  {summary.split.gap} pts)
+                </p>
+              )}
+              <h3>
+                <Trophy size={18} /> Conquistas · {summary.unlocked.length}/
+                {summary.badges.length}
+              </h3>
+              {summary.badges.map(([name, desc]) => (
+                <div className="badge" key={name}>
+                  {summary.unlocked.includes(name) ? (
+                    <Check color="var(--gold)" />
+                  ) : (
+                    <span>○</span>
+                  )}
+                  <div>
+                    <strong>{name}</strong>
+                    <small>{desc}</small>
+                  </div>
+                </div>
+              ))}
+              <p>
+                Dados deste navegador. Sorteios incluem os últimos mil
+                registros. O tempo soma as durações conhecidas.
+              </p>
+            </>
+          )}
           {panel === "A dupla" && (
             <>
               {data.names.map((name, i) => (
@@ -580,6 +671,26 @@ function App() {
             ))}
           {panel === "Filme" && m && (
             <>
+              {tier && (
+                <div
+                  className="rarity"
+                  style={{
+                    color: tier.color,
+                    animationName: "award-" + tier.motion,
+                  }}
+                >
+                  <Star size={17} fill="currentColor" />
+                  {tier.label}
+                </div>
+              )}
+              {m.russian && (
+                <p>
+                  Roleta Russa ·{" "}
+                  {m.score <= 4.5
+                    ? "Caiu o único de Sofrimento!"
+                    : "Vocês escaparam!"}
+                </p>
+              )}
               <div className="info">
                 <Poster m={m} />
                 <div>

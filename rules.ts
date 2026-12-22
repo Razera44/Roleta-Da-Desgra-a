@@ -1,4 +1,5 @@
 export type Movie = {
+  russian?: boolean;
   reason?: string;
   id: number;
   title: string;

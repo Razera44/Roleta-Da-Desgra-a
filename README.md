@@ -41,3 +41,7 @@ Os testes usam uma resposta simulada do TMDB e dispensam credenciais. O build ve
 ## Prioridade trash
 
 Em Filtros, a preferência “Priorizar filmes tão ruins que fazem rir” fica ligada por padrão e é salva no navegador. Só afeta rodadas de Sofrimento. Na página sorteada ou no catálogo local, um filme com indícios de humor recebe peso 4 e os demais recebem peso 1. Os indícios incluem curadoria manual, paródia, criaturas improváveis e comédia misturada com terror ou ficção científica. A seleção manual complementar passa de 8% para 20% quando disponível fora das rodadas com prioridade indiana. A estimativa é subjetiva e não altera a nota do TMDB nem exige novas consultas.
+
+## Roleta Russa e estatísticas
+
+A Roleta Russa reúne cinco títulos diferentes de Cinema e um de Sofrimento. Cada título tem uma chance em seis. Se os filtros forem restritivos demais, ajuste a seleção. A raridade é uma classificação divertida baseada na nota TMDB. O botão Estatísticas no rodapé reúne os dados da dupla e sete conquistas permanentes neste navegador. O total de desistências é compartilhado.
