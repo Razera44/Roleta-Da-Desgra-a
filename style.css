@@ -303,7 +303,7 @@ h1 em:after {
   position: absolute;
   left: calc(50% - var(--w) / 2 - 3 * var(--pitch));
   gap: 16px;
-  height: 100%;
+  inset-block: 30px;
   width: max-content;
 }
 .poster,
@@ -321,7 +321,6 @@ h1 em:after {
   box-shadow: 0 12px 23px #0009;
   color: #eee;
   text-align: center;
-  filter: brightness(0.78);
 }
 .poster img {
   position: absolute;
@@ -337,17 +336,29 @@ h1 em:after {
   border: 1px solid #ffffff33;
   border-radius: inherit;
 }
-.stage:after {
+/* O brilho fica atrás das capas. Só o trilho recebe a vinheta. */
+.stage::before {
   content: "";
   position: absolute;
-  inset: -30px 0;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    #090909,
-    transparent 32%,
-    transparent 68%,
-    #090909
+  inset: -28px 0;
+  background: radial-gradient(
+    ellipse calc(var(--w) * 1.65) 50% at center,
+    rgba(var(--rgb), 0.4),
+    rgba(var(--rgb), 0.15) 56%,
+    transparent 100%
+  );
+}
+.reel-window {
+  position: absolute;
+  inset: -30px 0;
+  overflow: clip;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 27%,
+    #000 73%,
+    transparent
   );
 }
 .focus {
@@ -573,14 +584,8 @@ h3 {
   main {
     --pitch: clamp(135px, 44vw, 208px);
   }
-  .stage:after {
-    background: linear-gradient(
-      90deg,
-      #090909aa,
-      transparent 25%,
-      transparent 75%,
-      #090909aa
-    );
+  .reel-window {
+    mask-image: linear-gradient(to right, #0004, #000 24%, #000 76%, #0004);
   }
   .spin {
     width: min(78vw, 310px);
@@ -1031,16 +1036,6 @@ main.masala {
     rotate: 180deg;
   }
 }
-.masala .stage:after {
-  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
-  background: linear-gradient(
-    90deg,
-    #1c0829,
-    transparent 27%,
-    transparent 73%,
-    #1c0829
-  );
-}
 .masala .focus {
   box-shadow:
     0 0 12px #ffd88a,
@@ -1126,7 +1121,7 @@ main.masala {
   --depth: max(var(--offset), -1 * var(--offset));
   transform: perspective(950px) rotateY(calc(var(--offset) * -12deg))
     scale(calc(1 - 0.065 * var(--depth)));
-  filter: brightness(calc(0.78 - 0.095 * var(--depth)))
+  filter: brightness(calc(0.78 - 0.14 * var(--depth)))
     blur(clamp(0px, (var(--depth) - 1) * 0.65px, 1.3px));
 }
 main[data-mode="3"].surprise {
@@ -1235,15 +1230,10 @@ main[data-spinning="true"] .controls p {
   }
 }
 main[data-spinning="true"] .focus {
-  box-shadow:
-    0 0 45px rgba(var(--rgb), 0.65),
-    0 0 0 100vmax #0003;
+  box-shadow: 0 0 45px rgba(var(--rgb), 0.65);
 }
 main[data-spinning="true"] .poster {
-  filter: brightness(0.76);
-}
-main[data-spinning="true"] .dust i {
-  animation-play-state: paused;
+  filter: brightness(calc(0.76 - 0.12 * var(--depth)));
 }
 dialog[data-premiere="true"]::backdrop {
   background: #030205ed;

@@ -751,17 +751,19 @@ function App({ online: session }: { online?: RoomUI }) {
         )}
       </section>
       <div className="stage">
-        <div ref={rail} className="rail">
-          {strip.map((film, i) => (
-            <div
-              className="poster"
-              style={{ "--slot": i - 3 } as React.CSSProperties}
-              key={film.id + "-" + i}
-            >
-              <strong>{film.title}</strong>
-              <Poster m={film} />
-            </div>
-          ))}
+        <div className="reel-window">
+          <div ref={rail} className="rail">
+            {strip.map((film, i) => (
+              <div
+                className="poster"
+                style={{ "--slot": i - 3 } as React.CSSProperties}
+                key={film.id + "-" + i}
+              >
+                <strong>{film.title}</strong>
+                <Poster m={film} />
+              </div>
+            ))}
+          </div>
         </div>
         <div className="focus"></div>
       </div>
