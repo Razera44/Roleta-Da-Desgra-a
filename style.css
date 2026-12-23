@@ -1852,6 +1852,8 @@ main[data-mode="5"] .spin {
   border-radius: 12px;
 }
 .custom ul {
+  padding-inline-end: 12px;
+  scrollbar-width: thin;
   max-height: 32dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
