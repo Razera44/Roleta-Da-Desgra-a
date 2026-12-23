@@ -1287,3 +1287,36 @@ dialog[data-premiere="true"] .info > div {
     translate: 0 12px;
   }
 }
+.play-online {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+  font-weight: 800;
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  padding: 10px;
+  font-size: 13px;
+}
+.play-online svg {
+  width: 18px;
+}
+@media (max-width: 360px) {
+  .play-online {
+    padding: 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 1200px) {
+  .play-online + .duo {
+    margin-right: auto;
+    margin-left: 12px;
+    max-width: calc(46vw - 340px);
+  }
+}
+@media (max-width: 1199px) {
+  .play-online + .duo {
+    display: none;
+  }
+}

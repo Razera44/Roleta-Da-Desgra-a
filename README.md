@@ -57,3 +57,11 @@ O Cassino Indiano é um modo independente. Ele aceita filmes da Índia com até 
 ## Quem escolhe?
 
 Abra o menu de participantes ou use o botão no rodapé. Adicione nomes e mantenha pelo menos duas pessoas ativas. Cada pessoa ativa tem uma chance igual de escolher o filme. O botão de menos coloca a pessoa em Fora do sorteio. Use o botão de mais para trazê-la de volta com as mesmas notas e desafios. Editar um nome renomeia o participante existente. A maior diferença de notas considera todas as avaliações salvas, inclusive as de quem ficou fora da rodada atual.
+
+## Salas online opcionais
+
+Ative o login anônimo no Supabase Auth. Para um projeto novo, habilite pg_cron e execute `supabase/migrations/20260101000000_salas.sql` no SQL Editor. A migração ativa RLS e publica a tabela no Realtime. Se o Cron já foi agendado, mantenha apenas uma tarefa cine-expirar-salas. As salas expiram após seis horas sem atividade e a limpeza roda uma vez por hora.
+
+Na Vercel, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (sb_publishable_) e publique novamente. Nunca inclua service_role, tokens privados ou senhas no bundle. Sem as duas variáveis, a página inicial continua local.
+
+Abra Online, informe o apelido e crie a sala. Teste o convite em outro navegador ou dispositivo, pois abas do mesmo perfil compartilham a identidade anônima. Compartilhe o código só com os convidados. Os participantes veem apelidos e votos da sala. O anfitrião envia uma lista de IDs do catálogo e o banco escolhe um deles. A votação é consultiva. Sair da sala transfere a função de anfitrião se houver participantes. Fechar a aba mantém a vaga para reconexão. A expiração das salas não exclui usuários anônimos no Auth. Monitore limites de cadastro e uso no Supabase.

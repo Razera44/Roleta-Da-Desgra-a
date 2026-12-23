@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import { Radio } from "lucide-react";
 import { CastPicker } from "./CastPicker";
 import { activeIds, nameOf } from "./cast";
 import { lines, casinoTier, spectacle } from "./casino";
@@ -421,6 +423,11 @@ function App() {
         ))}
       </div>
       <header inert={busy}>
+        {configured && (
+          <a href="?online" className="play-online">
+            <Radio /> Online
+          </a>
+        )}
         <button
           aria-label={"Participantes · " + groupLabel}
           className="duo"
@@ -430,6 +437,7 @@ function App() {
           <span>{groupLabel}</span>
           <ChevronDown size={15} />
         </button>
+
         <nav>
           {[History, Heart, Eye].map((Icon, i) => {
             const k = Object.keys(collections)[i] as keyof typeof collections;
@@ -1032,4 +1040,18 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const configured = !!(
+  import.meta.env.VITE_SUPABASE_URL &&
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+);
+const query = new URLSearchParams(location.search);
+const Online = lazy(() => import("./Online"));
+createRoot(document.getElementById("root")!).render(
+  query.has("online") || query.has("sala") ? (
+    <Suspense fallback={<main>Preparando a sala…</main>}>
+      <Online modes={modes} Poster={Poster} />
+    </Suspense>
+  ) : (
+    <App />
+  ),
+);

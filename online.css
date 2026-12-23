@@ -1,0 +1,131 @@
+.online section {
+  width: min(94%, 510px);
+  padding: 18px 6px 40px;
+  text-align: center;
+}
+.online a,
+.online .members span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gold);
+}
+.online section > a:first-child {
+  display: flex;
+  margin-bottom: 24px;
+  color: #dfd7cd;
+}
+.online h2 {
+  font-size: clamp(40px, 10vw, 58px);
+  line-height: 1.15;
+  margin: 10px auto 18px;
+}
+.online .box {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  background: linear-gradient(150deg, #241d15, #121110 65%);
+  border: 1px solid #ffca653d;
+  border-radius: 20px;
+  padding: clamp(14px, 4vw, 22px);
+  margin: 14px auto;
+}
+.online label {
+  text-align: left;
+  font-weight: 700;
+  font-size: 14px;
+}
+.online input,
+.online select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  background: #0d0c0b;
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.online button {
+  padding: 8px;
+  min-height: 46px;
+  border-radius: 12px;
+}
+.online button:not(.primary) {
+  background: #ffffff0d;
+  border: 1px solid #ffffff19;
+}
+.online button:disabled:not(.primary),
+.online button.primary:disabled:not(.pair button) {
+  opacity: 0.58;
+  cursor: default;
+}
+.online .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 14px;
+}
+.online .members {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.online .members span {
+  border-radius: 12px;
+  background: #ffca6512;
+  padding: 7px 12px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: 14px;
+}
+.online svg:not(.box > svg) {
+  width: 18px;
+  height: 18px;
+}
+.online p,
+.online small {
+  color: #d4c9bd;
+  overflow-wrap: anywhere;
+}
+.online .box > svg,
+.online .box > a,
+.online h3 {
+  margin: auto;
+}
+.online h3 {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.online [role="alert"] {
+  color: #ffaf99;
+  margin-top: 12px;
+}
+.online .box > img,
+.rolling {
+  width: 136px;
+  height: 204px;
+  border-radius: 12px;
+  margin: auto;
+  overflow: hidden;
+  box-shadow: 0 0 22px #ffbc3826;
+  outline: 2px solid var(--gold);
+}
+.rolling > div {
+  display: flex;
+  width: max-content;
+  animation: online-roll 4.5s cubic-bezier(0.15, 0.6, 0.18, 1) both;
+}
+.rolling img {
+  width: 136px;
+  height: 204px;
+  object-fit: cover;
+}
+@keyframes online-roll {
+  to {
+    transform: translateX(-3128px);
+  }
+}
+main.online {
+  display: flex;
+}
