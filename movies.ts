@@ -330,6 +330,7 @@ export async function pool(
   skip: Set<number>,
   preferTrash = true,
 ) {
+  if (f.genre === "Anime") f = { ...f, genre: "Animation", lang: "ja" };
   const boost = bad && preferTrash;
   const local = catalog.filter((m) => eligible(m, bad, f) && !skip.has(m.id));
   const extra = f.casino ? [] : local.filter((m) => curated.includes(m.id));

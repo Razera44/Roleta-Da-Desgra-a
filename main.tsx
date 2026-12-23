@@ -652,30 +652,75 @@ function App({ online: session }: { online?: RoomUI }) {
   const count = Object.entries(activeFilters).filter(
     ([k, v]) =>
       v &&
+      !(k === "lang" && filters.genre === "Anime") &&
       !(casino && ["country", "casino"].includes(k)) &&
       (k !== "level" || mode !== 0),
   ).length;
+  const [expanded, expand] = useState("");
+  useEffect(() => {
+    expand("");
+  }, [panel]);
   function select(
     key: string,
     label: string,
     options: Record<string, string | undefined>,
   ) {
+    const animeLanguage = key === "lang" && filters.genre === "Anime";
+    const value = animeLanguage ? "ja" : activeFilters[key] || "";
+    const choices: Record<string, string | undefined> = {
+      "": "Qualquer",
+      ...options,
+    };
+    const shown = expanded === key;
     return (
-      <label>
+      <div
+        className="filter-field"
+        onKeyDown={(e) => {
+          if (shown && e.key === "Escape") {
+            e.preventDefault();
+            expand("");
+            e.currentTarget.querySelector("button")?.focus();
+          }
+        }}
+      >
         {label}
-        <select
-          disabled={casino && key === "country"}
-          value={activeFilters[key] || ""}
-          onChange={(e) => filter({ ...filters, [key]: e.target.value })}
+        <button
+          className="filter-value"
+          aria-label={label + ", " + choices[value]}
+          disabled={animeLanguage || (casino && key === "country")}
+          aria-expanded={shown}
+          onClick={() => expand(shown ? "" : key)}
         >
-          <option value="">Qualquer</option>
-          {Object.entries(options).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
+          <span>{choices[value]}</span>
+          <span aria-hidden="true">{shown ? "▴" : "▾"}</span>
+        </button>
+        {shown && (
+          <div
+            className="filter-list"
+            role="group"
+            aria-label={label}
+            ref={(el) => {
+              if (el) el.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            {["", ...Object.keys(options)].map((k) => (
+              <button
+                key={k}
+                aria-pressed={value === k}
+                onClick={(e) => {
+                  e.currentTarget.parentElement?.parentElement
+                    ?.querySelector("button")
+                    ?.focus();
+                  filter({ ...filters, [key]: k });
+                  expand("");
+                }}
+              >
+                {choices[k]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     );
   }
   async function toggleFullscreen() {
@@ -1214,28 +1259,31 @@ function App({ online: session }: { online?: RoomUI }) {
                   "genre",
                   "Gênero",
                   Object.fromEntries(
-                    Object.keys(genres).map((k, i) => [
-                      k,
+                    Object.keys(genres).flatMap((k, i) => [
                       [
-                        "Ação",
-                        "Aventura",
-                        "Animação",
-                        "Comédia",
-                        "Crime",
-                        "Documentário",
-                        "Drama",
-                        "Família",
-                        "Fantasia",
-                        "História",
-                        "Terror",
-                        "Música",
-                        "Mistério",
-                        "Romance",
-                        "Ficção científica",
-                        "Suspense",
-                        "Guerra",
-                        "Faroeste",
-                      ][i],
+                        k,
+                        [
+                          "Ação",
+                          "Aventura",
+                          "Animação",
+                          "Comédia",
+                          "Crime",
+                          "Documentário",
+                          "Drama",
+                          "Família",
+                          "Fantasia",
+                          "História",
+                          "Terror",
+                          "Música",
+                          "Mistério",
+                          "Romance",
+                          "Ficção científica",
+                          "Suspense",
+                          "Guerra",
+                          "Faroeste",
+                        ][i],
+                      ],
+                      ...(k === "Animation" ? [["Anime", "Anime"]] : []),
                     ]),
                   ),
                 )}
@@ -1316,6 +1364,7 @@ function App({ online: session }: { online?: RoomUI }) {
                 <button
                   className="shrink-0 whitespace-nowrap px-2"
                   onClick={() => {
+                    expand("");
                     filter({});
                   }}
                 >

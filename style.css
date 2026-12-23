@@ -1899,3 +1899,42 @@ main[data-mode="5"][data-spinning="false"] .spin {
     width: 16px;
   }
 }
+.filter-field {
+  min-width: 0;
+  margin: 12px 0;
+  font-size: 14px;
+  color: #c5c2bf;
+}
+.filter-value,
+.filter-list button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 9px 11px;
+  min-height: 42px;
+  text-align: left;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.filter-value,
+.filter-list {
+  margin-top: 5px;
+  background: #242321;
+  border-radius: 9px;
+}
+.filter-value:disabled {
+  color: #ccc;
+}
+.filter-list {
+  max-height: min(190px, 32dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.filter-list button:hover {
+  background: #ffffff12;
+}
+.filter-list button[aria-pressed="true"] {
+  background: rgba(var(--rgb), 0.14);
+  color: var(--gold);
+}

@@ -334,3 +334,15 @@ test("Lista personalizada mantém o vencedor no centro, sem incluir filmes exter
  }
  }
 });
+test("Anime pede animação japonesa e mantém o filtro sem API", async (t) => {
+  let params;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    params = new URL(url, "https://example.org").searchParams;
+    return new Response(null, { status: 204 });
+  });
+  const group = await pool(false, { genre: "Anime", lang: "en" }, new Set());
+  assert.equal(params.get("genre"), "16");
+  assert.equal(params.get("lang"), "ja");
+  assert.ok(group.choice);
+  assert.ok(group.list.every(m => m.lang === "ja" && m.genres.includes("Animation")));
+});
