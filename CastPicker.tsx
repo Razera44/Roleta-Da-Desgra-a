@@ -95,7 +95,7 @@ export function CastPicker({
       })
       .call(() => status("Quem vai escolher?"))
       .to(progress, {
-        offset: plan.steps - (suspense ? 1 : 0),
+        offset: plan.steps - (suspense ? 0.22 : 0),
         duration: 1.85,
         ease: "power1.out",
         onUpdate: render,

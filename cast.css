@@ -301,7 +301,7 @@
 }
 @keyframes turn-roll {
   to {
-    transform: translateY(-1620px);
+    transform: translateY(var(--turn-end));
   }
 }
 .turn-names,

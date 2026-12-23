@@ -1,3 +1,4 @@
+import { nameSlots } from "./cast";
 import { Crown, Dices } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { RoomUI } from "./Online";
@@ -61,11 +62,8 @@ export function Turn({
   const winner = room.spinner;
   const pool = ids.filter((id) => !room.played?.includes(id));
   const names = pool.length ? pool : ids;
-  const slots = Array.from(
-    { length: 29 },
-    (_, i) =>
-      ids[(ids.indexOf(winner!) + i + ids.length * 32 - 27) % ids.length],
-  );
+  const steps = 27;
+  const slots = winner ? nameSlots(ids, winner, steps) : [];
   return (
     <div className="picker">
       {!winner && room.round_no > 0 && room.movie_id === null && (
@@ -88,6 +86,7 @@ export function Turn({
               className="drum turn-drum"
               aria-hidden
               style={{
+                ...{ "--turn-end": -steps * 60 + "px" },
                 animationDelay:
                   Math.min(0, Date.parse(room.picked_at!) - Date.now()) + "ms",
               }}

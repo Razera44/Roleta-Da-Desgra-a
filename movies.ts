@@ -105,10 +105,10 @@ export function spinPlan(distance: number, random = Math.random) {
   const end = distance - start;
   const direction = reverse ? -1 : 1;
   const roll = random();
-  // Sometimes coast one more slot, sometimes settle back a fraction of a poster.
+  // Keep the winner centered throughout the final settling motion.
   const offset =
     roll < 0.32
-      ? 0.85 + random() * 0.35
+      ? 0.15 + random() * 0.18
       : roll < 0.6
         ? -0.12 - random() * 0.21
         : 0;

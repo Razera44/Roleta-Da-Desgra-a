@@ -18,11 +18,17 @@ export function drawPlan(ids: number[]) {
     const j = Math.floor(Math.random() * (i + 1));
     [roster[i], roster[j]] = [roster[j], roster[i]];
   }
+  return { winner, steps, slots: nameSlots(roster, winner, steps) };
+}
+
+// The first row sits above the window, so row 1 starts in the center.
+export function nameSlots<T>(roster: T[], winner: T, steps: number) {
   const at = roster.indexOf(winner);
-  const slots = Array.from(
+  return Array.from(
     { length: steps + 3 },
     (_, i) =>
-      roster[(((at + i - steps - 1) % ids.length) + ids.length) % ids.length],
+      roster[
+        (((at + i - steps - 1) % roster.length) + roster.length) % roster.length
+      ],
   );
-  return { winner, steps, slots };
 }

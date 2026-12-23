@@ -168,6 +168,7 @@ test("A roleta termina no vencedor em ambas as direções e em cada tipo de para
         : [...current, ...slots];
       assert.deepEqual(sequence.slice(plan.start, plan.start + 7), current);
       assert.equal(plan.phases.at(-1).steps, plan.end);
+      assert.ok(Math.abs(plan.phases[2].steps - plan.end) < 0.5);
       assert.equal(sequence[plan.end + 3], current[2]);
       assert.ok(plan.phases.every((p) => p.duration > 0));
     }
@@ -238,7 +239,7 @@ test("Cassino mantém a faixa exclusiva e o bingo independente", () => {
   assert.equal(new Set([1, 2, 4, 6].map((n) => casinoTier(n).label)).size, 4);
   assert.equal(new Set(indianEvents).size, events.length);
 });
-import { activeIds, drawPlan } from "./cast.ts";
+import { activeIds, drawPlan, nameSlots } from "./cast.ts";
 test("Sorteio mantém as posições das pessoas e centraliza cada vencedor", (t) => {
   const ids = activeIds({
     names: ["A", "B", "C", "D"],
@@ -279,3 +280,14 @@ test("Salas reproduzem a mesma roleta, com o filme do banco no centro",()=>{
     assert.equal(cards.at(-4).id,catalog[0].id)
   }
 })
+
+test("O último nome centralizado coincide com o vencedor em salas de 2 a 12", () => {
+  for (let n = 2; n <= 12; n++) {
+    const ids = Array.from({ length: n }, (_, i) => String(i));
+    for (const winner of ids) {
+      const slots = nameSlots(ids, winner, 27);
+      assert.equal(slots[28], winner);
+      assert.equal(slots.length, 30);
+    }
+  }
+});
