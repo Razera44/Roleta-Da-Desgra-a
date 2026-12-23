@@ -52,6 +52,7 @@ import "./style.css";
 import {
   catalog,
   animeCovers,
+  preview,
   isAnime,
   initial,
   trashReason,
@@ -143,12 +144,6 @@ const collections = {
   favorites: "Favoritos",
   seen: "Assistidos",
 };
-function preview(list: Movie[]) {
-  return Array.from(
-    { length: 7 },
-    (_, i) => list[(i + list.length * 3 - 3) % list.length],
-  );
-}
 function App({ online: session }: { online?: RoomUI }) {
   const groupKey =
     session && "cineGroup:" + session.user + ":" + session.room.id;
@@ -226,8 +221,7 @@ function App({ online: session }: { online?: RoomUI }) {
     }
   }
   useEffect(() => {
-    if (mode === 5 && !busy)
-      setStrip(customFilms.length ? preview(customFilms) : []);
+    if (mode === 5 && !busy) setStrip(preview(customFilms, strip[3]?.id));
   }, [mode, suggestions.map((s) => s.id).join(",")]);
   useEffect(() => {
     if (rail.current && strip.length <= 7) illuminate(rail.current, 3, true);
@@ -300,7 +294,7 @@ function App({ online: session }: { online?: RoomUI }) {
   function resetPreview(i: number, genre: string) {
     setStrip(
       genre === "Anime"
-        ? preview(animeCovers)
+        ? preview(animeCovers, strip[3]?.id)
         : i === 4
           ? initial(true, false, "India")
           : initial(i === 1, i >= 2),
@@ -310,7 +304,7 @@ function App({ online: session }: { online?: RoomUI }) {
     setMode(i);
     setBad(i === 1);
     msg("");
-    if (i === 5) setStrip(customFilms.length ? preview(customFilms) : []);
+    if (i === 5) setStrip(preview(customFilms, strip[3]?.id));
     else resetPreview(i, filters.genre);
     if (!reduced())
       gsap.fromTo(
@@ -524,10 +518,8 @@ function App({ online: session }: { online?: RoomUI }) {
       mode === 5 ? listReel(list, choice, random) : reel(list, choice, random);
     const { reverse, start, end, phases } = spinPlan(slots.length, random);
     const seedStrip =
-      mode === 5 ||
-      (round && isAnime(choice)) ||
-      (filters.genre === "Anime" && !round)
-        ? preview(list)
+      round && (mode === 5 || isAnime(choice))
+        ? preview(list, undefined, random)
         : strip;
     const sequence = reverse
       ? [...slots.reverse(), ...seedStrip]

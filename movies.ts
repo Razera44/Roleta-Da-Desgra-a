@@ -64,6 +64,23 @@ export function isAnime(movie: Movie) {
 }
 export const animeCovers = catalog.filter(isAnime);
 
+export function preview(
+  list: Movie[],
+  previous?: number,
+  random = Math.random,
+) {
+  if (!list.length) return [];
+  const order = shuffle([...list], random);
+  if (order.length > 1 && order[0].id === previous) {
+    const i = 1 + Math.floor(random() * (order.length - 1));
+    [order[0], order[i]] = [order[i], order[0]];
+  }
+  return Array.from(
+    { length: 7 },
+    (_, i) => order[(i + order.length * 3 - 3) % order.length],
+  );
+}
+
 export function initial(bad: boolean, surprise = false, country = "") {
   const sample = (mode: boolean) =>
     shuffle(catalog.filter((m) => eligible(m, mode, { country }))).slice(0, 7);

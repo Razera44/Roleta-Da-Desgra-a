@@ -355,3 +355,19 @@ test("Anime exclui live-action japonês e animação de outro idioma na API", as
   assert.deepEqual(group.list.map(m=>m.id),[13]);
   assert.equal(group.choice.id,13);
 });
+import { preview, animeCovers } from "./movies.ts";
+test("Prévia varia o centro sem alterar o catálogo nem sair do filtro", () => {
+  const original = [...animeCovers];
+  let previous = original[0].id;
+  for (let i = 0; i < 100; i++) {
+    const cards = preview(animeCovers, previous, roundRandom(i));
+    assert.equal(cards.length, 7);
+    assert.notEqual(cards[3].id, previous);
+    assert.ok(cards.every(m => original.includes(m)));
+    previous = cards[3].id;
+  }
+  assert.deepEqual(original, animeCovers);
+  assert.deepEqual(preview([]), []);
+  assert.equal(preview([original[0]])[3], original[0]);
+  assert.deepEqual(preview(original, undefined, roundRandom(8)), preview(original, undefined, roundRandom(8)));
+});
