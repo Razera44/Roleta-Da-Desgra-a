@@ -67,6 +67,15 @@ export default function Online({
 }: {
   Game: ComponentType<{ online: RoomUI }>;
 }) {
+  const [ended, markEnded] = useState(false);
+  function endRoom() {
+    setRoom(undefined);
+    listRooms([]);
+    enter("");
+    setJoining(false);
+    history.replaceState(null, "", "/?online");
+    markEnded(true);
+  }
   const [nick, name] = useState(""),
     [code, enter] = useState(invite),
     [room, setRoom] = useState<Room>(),
@@ -173,6 +182,7 @@ export default function Online({
     await clock;
     name(data.players[uid]);
     history.replaceState(null, "", link(data.code));
+    markEnded(false);
     setRoom(data);
   }
   async function join(create: boolean) {
@@ -245,7 +255,7 @@ export default function Online({
         enter("");
         setJoining(false);
         history.replaceState(null, "", "/?online");
-        warn("A sala expirou ou você saiu dela.");
+        warn("A sala foi encerrada, expirou ou você saiu dela.");
         void run(async () => {
           await findRooms();
         });
@@ -267,6 +277,24 @@ export default function Online({
           if (active) {
             version++;
             updateRoom(event.new as Room);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "cine_rooms",
+          filter: "id=eq." + id,
+        },
+        (event) => {
+          if (active && event.old.id === id) {
+            version++;
+            endRoom();
+            void findRooms().catch(() =>
+              warn("Não foi possível atualizar as salas."),
+            );
           }
         },
       )
@@ -305,6 +333,11 @@ export default function Online({
       throw Error("Sessão alterada. Reabra a sala.");
     const { error } = await db!.rpc(fn, { room_id: id, ...args });
     if (error) throw error;
+    if (fn === "cine_close") {
+      endRoom();
+      await findRooms();
+      return;
+    }
     if (fn === "cine_leave") {
       delete localStorage.cineRoom;
       delete localStorage.cineCode;
@@ -334,6 +367,7 @@ export default function Online({
         error={error}
         credits={credits}
         rename={(nickname) => run(() => rpc("cine_rename", { nickname }))}
+        closeRoom={() => run(() => rpc("cine_close"))}
         leave={() => run(() => rpc("cine_leave"))}
       />
     );
@@ -362,6 +396,8 @@ export default function Online({
           <p>
             {user in room.votes ? "Voto registrado" : "Você aceita este filme?"}
           </p>
+          <small>Se todos aceitarem, você verá onde assistir.</small>
+          <br />
           <small>
             {Math.floor(Object.keys(room.players).length / 2) + 1}{" "}
             {Object.keys(room.players).length === 1 ? "rejeição" : "rejeições"}{" "}
@@ -413,6 +449,7 @@ export default function Online({
             <X size={19} />
           </a>
           <h2 id="entry-title">Jogar online</h2>
+          {ended && <p role="status">A sala foi encerrada.</p>}
           {!db ? (
             <p>Confira a URL e a chave pública do Supabase na Vercel.</p>
           ) : (
@@ -562,12 +599,15 @@ function Lobby({
   error,
   credits,
   leave,
+  closeRoom,
   rename,
 }: Pick<RoomUI, "room" | "user" | "live" | "busy" | "error"> & {
   credits: () => void;
   rename: (nickname: string) => void;
+  closeRoom: () => void;
   leave: () => void;
 }) {
+  const [confirmClose, confirm] = useState(false);
   const [draft, edit] = useState<string>();
   useEffect(() => edit(undefined), [room.players[user]]);
   const [qr, toggle] = useState(false);
@@ -723,6 +763,33 @@ function Lobby({
           Sair da sala
         </button>
       </div>
+      {room.host === user && (
+        <div className="close-room">
+          {confirmClose ? (
+            <>
+              <strong>Fechar a sala para todos?</strong>
+              <p>Todos serão desconectados e o convite deixará de funcionar.</p>
+              <div>
+                <button disabled={busy} onClick={() => confirm(false)}>
+                  Cancelar
+                </button>
+                <button disabled={busy} onClick={closeRoom}>
+                  Fechar para todos
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <button disabled={busy} onClick={() => confirm(true)}>
+                Fechar sala
+              </button>
+              {people.length > 1 && (
+                <p>Se você apenas sair, outra pessoa assume como anfitriã.</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

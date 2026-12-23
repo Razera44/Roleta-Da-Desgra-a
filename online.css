@@ -431,3 +431,77 @@ main.entry {
   flex: 1 1 150px;
   font-size: 16px;
 }
+.close-room {
+  margin-top: 16px;
+  border-top: 1px solid #ffffff20;
+  padding-top: 10px;
+  text-align: center;
+}
+.close-room p {
+  font-size: 13px;
+  color: #d4c9c0;
+  margin: 5px auto;
+}
+.close-room div {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.close-room button {
+  padding: 0 14px;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.close-room button:last-of-type {
+  color: #ffa49c;
+  background: #f8665414;
+}
+.watch {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.watch .approved,
+.watch a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-weight: 700;
+}
+.watch .approved {
+  color: #75e6ae;
+  font-size: 14px;
+}
+.watch strong {
+  font-size: 21px;
+  line-height: 1.2;
+}
+.watch ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 7px;
+}
+.watch li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #ffffff0c;
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.watch li img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.watch small {
+  color: #cbc4bb;
+}
+.watch a {
+  min-height: 44px;
+}

@@ -14,6 +14,7 @@ export type Movie = {
   genres: string;
   plot: string;
   video?: string;
+  offers?: ReturnType<typeof import("./watch").offers>;
   providers?: string[];
   url?: string;
 };

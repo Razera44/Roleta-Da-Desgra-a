@@ -1,3 +1,4 @@
+import { offers } from "./watch.ts";
 import { spectacle } from "./casino.ts";
 import raw from "./catalog.json" with { type: "json" };
 import { eligible, pick, type Movie, type Filters } from "./rules.ts";
@@ -171,11 +172,23 @@ function parse(x: any): Movie {
     video: x.videos?.results.find(
       (v: any) => v.site === "YouTube" && v.type === "Trailer",
     )?.key,
+    offers: x["watch/providers"]?.results ? offers(br) : undefined,
     providers: br?.flatrate?.map((v: any) => v.provider_name),
     url: br?.link,
   };
 }
-export async function detail(id: number) {
+let recent:
+  { id: number; until: number; value: Promise<Movie | undefined> } | undefined;
+export function detail(id: number) {
+  if (recent?.id === id && recent.until > Date.now()) return recent.value;
+  const value = fetchDetail(id);
+  recent = { id, until: Date.now() + 3600000, value };
+  value.then((movie) => {
+    if (!movie?.offers && recent?.value === value) recent = undefined;
+  });
+  return value;
+}
+async function fetchDetail(id: number) {
   try {
     return parse(await request({ id: String(id) }));
   } catch {

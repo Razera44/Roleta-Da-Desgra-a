@@ -1,3 +1,5 @@
+import { Watch } from "./Watch";
+import { unanimous } from "./watch";
 import { roomNow, pickDuration, startDelay } from "./roomClock";
 import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
@@ -328,6 +330,24 @@ function App({ online: session }: { online?: RoomUI }) {
 
   const [lastRound, remember] = useState<Movie>();
   const frame = useRef(0);
+  const accepted =
+    room?.movie_id && !room.spinner && unanimous(room.players, room.votes)
+      ? room.movie_id
+      : null;
+  const announced = useRef("");
+  useEffect(() => {
+    if (!accepted) {
+      announced.current = "";
+      if (panel === "Onde assistir") open("");
+      return;
+    }
+    const key = room?.id + ":" + room?.round_no;
+    if (!busy && announced.current !== key) {
+      announced.current = key;
+      setReveal(false);
+      open("Onde assistir");
+    }
+  }, [accepted, room?.round_no, busy, panel]);
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
     if (!room) return;
@@ -354,6 +374,11 @@ function App({ online: session }: { online?: RoomUI }) {
     }
     let cancelled = false;
     const id = room.movie_id;
+    if (unanimous(room.players, room.votes)) {
+      setPlayingRound(false);
+      remember(catalog.find((m) => m.id === id));
+      return;
+    }
     open("");
     setMode(room.mode);
     setBad(room.mode === 1);
@@ -810,12 +835,14 @@ function App({ online: session }: { online?: RoomUI }) {
             {room.movie_id && !room.spinner && (
               <button
                 onClick={() =>
-                  lastRound?.id === room.movie_id
-                    ? result(lastRound)
-                    : open("Votação")
+                  accepted
+                    ? open("Onde assistir")
+                    : lastRound?.id === room.movie_id
+                      ? result(lastRound)
+                      : open("Votação")
                 }
               >
-                <Film /> Votação
+                <Film /> {accepted ? "Onde assistir" : "Votação"}
               </button>
             )}
             {!turn.enabled && !room.movie_id && (
@@ -906,6 +933,14 @@ function App({ online: session }: { online?: RoomUI }) {
             </div>
           )}
           {panel === "Sala" && session?.lobby(() => open("Créditos"))}
+          {panel === "Onde assistir" && accepted && (
+            <Watch
+              key={accepted}
+              id={accepted}
+              film={lastRound?.id === accepted ? lastRound : undefined}
+              back={result}
+            />
+          )}
           {panel === "Votação" && session?.ballot}
           {(panel === "Bingo Trash" || panel === "Bingo Indiano") &&
             m &&
@@ -1199,7 +1234,18 @@ function App({ online: session }: { online?: RoomUI }) {
                     : "Vocês escaparam!"}
                 </p>
               )}
-              {room?.movie_id === m.id && !room.spinner && session?.ballot}
+              {room?.movie_id === m.id &&
+                !room.spinner &&
+                (accepted ? (
+                  <button
+                    className="primary"
+                    onClick={() => open("Onde assistir")}
+                  >
+                    Onde assistir
+                  </button>
+                ) : (
+                  session?.ballot
+                ))}
               <div className="info">
                 <Poster m={m} />
                 <div>

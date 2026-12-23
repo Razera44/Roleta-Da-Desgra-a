@@ -300,3 +300,24 @@ test("Relógio da sala usa a amostra de menor latência e corrige o desvio", asy
   await calibrate(async () => server.shift());
   assert.equal(roomNow(), 1250);
 });
+
+import {offers,unanimous} from "./watch.ts";
+test("Aprovação exige todos os participantes atuais",()=>{
+  for(let n=1;n<=12;n++){
+    const players={},votes={old:false};
+    for(let i=0;i<n;i++) {players[i]="Pessoa "+i;votes[i]=true}
+    assert.equal(unanimous(players,votes),true);
+    votes[0]=false;
+    assert.equal(unanimous(players,votes),false);
+    delete votes[0];
+    assert.equal(unanimous(players,votes),false);
+  }
+  assert.equal(unanimous({},{}),false);
+});
+test("Plataformas brasileiras sem duplicatas por categoria",()=>{
+  const item={provider_name:"Teste"};
+  assert.deepEqual(offers(),[]);
+  const list=offers({flatrate:[item,item],ads:[item],free:[item],rent:[item],buy:[item]});
+  assert.equal(list.length,5);
+  assert.ok(list.every(group=>group.services.length===1));
+});
