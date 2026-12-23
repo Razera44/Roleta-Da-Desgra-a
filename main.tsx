@@ -51,6 +51,8 @@ import "@fontsource-variable/manrope/index.css";
 import "./style.css";
 import {
   catalog,
+  animeCovers,
+  isAnime,
   initial,
   trashReason,
   reel,
@@ -295,19 +297,21 @@ function App({ online: session }: { online?: RoomUI }) {
     copy(false);
     open("Filme");
   }
-  function change(i: number) {
-    setMode(i);
-    setBad(i === 1);
-    msg("");
+  function resetPreview(i: number, genre: string) {
     setStrip(
-      i === 5
-        ? customFilms.length
-          ? preview(customFilms)
-          : []
+      genre === "Anime"
+        ? preview(animeCovers)
         : i === 4
           ? initial(true, false, "India")
           : initial(i === 1, i >= 2),
     );
+  }
+  function change(i: number) {
+    setMode(i);
+    setBad(i === 1);
+    msg("");
+    if (i === 5) setStrip(customFilms.length ? preview(customFilms) : []);
+    else resetPreview(i, filters.genre);
     if (!reduced())
       gsap.fromTo(
         ".stage",
@@ -481,7 +485,13 @@ function App({ online: session }: { online?: RoomUI }) {
       );
       void animate(
         choice,
-        room.mode === 5 ? snapshot : covers.length >= 7 ? covers : catalog,
+        room.mode === 5
+          ? snapshot
+          : isAnime(choice)
+            ? animeCovers
+            : covers.length >= 7
+              ? covers
+              : catalog,
         room.mode,
         suffering,
         room.mode === 5,
@@ -513,7 +523,12 @@ function App({ online: session }: { online?: RoomUI }) {
     const slots =
       mode === 5 ? listReel(list, choice, random) : reel(list, choice, random);
     const { reverse, start, end, phases } = spinPlan(slots.length, random);
-    const seedStrip = mode === 5 ? preview(list) : strip;
+    const seedStrip =
+      mode === 5 ||
+      (round && isAnime(choice)) ||
+      (filters.genre === "Anime" && !round)
+        ? preview(list)
+        : strip;
     const sequence = reverse
       ? [...slots.reverse(), ...seedStrip]
       : [...seedStrip, ...slots];
@@ -713,6 +728,11 @@ function App({ online: session }: { online?: RoomUI }) {
                   e.currentTarget.parentElement?.parentElement
                     ?.querySelector("button")
                     ?.focus();
+                  if (
+                    key === "genre" &&
+                    (k === "Anime" || filters.genre === "Anime")
+                  )
+                    resetPreview(mode, k);
                   filter({ ...filters, [key]: k });
                   expand("");
                 }}
@@ -1375,6 +1395,7 @@ function App({ online: session }: { online?: RoomUI }) {
                   className="shrink-0 whitespace-nowrap px-2"
                   onClick={() => {
                     expand("");
+                    if (filters.genre === "Anime") resetPreview(mode, "");
                     filter({});
                   }}
                 >

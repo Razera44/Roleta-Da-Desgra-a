@@ -346,3 +346,12 @@ test("Anime pede animação japonesa e mantém o filtro sem API", async (t) => {
   assert.ok(group.choice);
   assert.ok(group.list.every(m => m.lang === "ja" && m.genres.includes("Animation")));
 });
+test("Anime exclui live-action japonês e animação de outro idioma na API", async t => {
+  const row = {poster_path:"/a.jpg", vote_average:8, vote_count:1000, original_language:"ja", genre_ids:[16]};
+  t.mock.method(globalThis,"fetch",async()=>Response.json({total_pages:1,results:[
+    {...row,id:11,genre_ids:[28]}, {...row,id:12,original_language:"en"}, {...row,id:13}
+  ]}));
+  const group = await pool(false,{genre:"Anime", decade:"2010"}, new Set());
+  assert.deepEqual(group.list.map(m=>m.id),[13]);
+  assert.equal(group.choice.id,13);
+});

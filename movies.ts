@@ -56,6 +56,14 @@ function shuffle<T>(items: T[], random = Math.random) {
   }
   return out;
 }
+export function isAnime(movie: Movie) {
+  return (
+    movie.lang === "ja" &&
+    movie.genres.split(", ").some((g) => g === "Animation" || g === "Animação")
+  );
+}
+export const animeCovers = catalog.filter(isAnime);
+
 export function initial(bad: boolean, surprise = false, country = "") {
   const sample = (mode: boolean) =>
     shuffle(catalog.filter((m) => eligible(m, mode, { country }))).slice(0, 7);
@@ -275,6 +283,7 @@ async function discover(
           !x.video,
       )
       .map(parse)
+      .filter((m) => f.genre !== "Animation" || f.lang !== "ja" || isAnime(m))
       .filter((m) => eligible(m, bad, { level: f.level, casino: f.casino }));
   let search = searches.get(key);
   if (!search || search.expires < Date.now()) {
