@@ -708,6 +708,13 @@ function App({ online: session }: { online?: RoomUI }) {
           >
             {data.sound ? <Volume2 /> : <VolumeX />}
           </button>
+          <button
+            title="Ajustes"
+            aria-label="Ajustes"
+            onClick={() => open("Ajustes")}
+          >
+            <Settings />
+          </button>
           <button title="Tela cheia" onClick={toggleFullscreen}>
             <Maximize />
           </button>
@@ -865,13 +872,6 @@ function App({ online: session }: { online?: RoomUI }) {
           </div>
         )}
       </div>
-      {!room && (
-        <footer inert={busy}>
-          <button onClick={() => open("Créditos")}>
-            <Film /> Créditos
-          </button>
-        </footer>
-      )}
       <dialog
         data-premiere={panel === "Filme" && reveal}
         ref={dialog}
@@ -932,7 +932,7 @@ function App({ online: session }: { online?: RoomUI }) {
               )}
             </div>
           )}
-          {panel === "Sala" && session?.lobby(() => open("Créditos"))}
+          {panel === "Sala" && session?.lobby()}
           {panel === "Onde assistir" && accepted && (
             <Watch
               key={accepted}

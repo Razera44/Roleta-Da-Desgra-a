@@ -5,7 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   Star,
   Check,
-  Film,
+  Power,
   Link2,
   Monitor,
   Copy,
@@ -59,7 +59,7 @@ export type RoomUI = {
   live: boolean;
   error: string;
   draw: (mode: number, candidates: number[]) => Promise<void>;
-  lobby: (credits: () => void) => React.ReactNode;
+  lobby: () => React.ReactNode;
   ballot: React.ReactNode;
 };
 export default function Online({
@@ -358,14 +358,13 @@ export default function Online({
     if (!id) entry.current?.showModal();
   }, [id]);
   if (room) {
-    const lobby = (credits: () => void) => (
+    const lobby = () => (
       <Lobby
         room={room}
         user={user}
         live={live}
         busy={busy}
         error={error}
-        credits={credits}
         rename={(nickname) => run(() => rpc("cine_rename", { nickname }))}
         closeRoom={() => run(() => rpc("cine_close"))}
         leave={() => run(() => rpc("cine_leave"))}
@@ -597,12 +596,10 @@ function Lobby({
   live,
   busy,
   error,
-  credits,
   leave,
   closeRoom,
   rename,
 }: Pick<RoomUI, "room" | "user" | "live" | "busy" | "error"> & {
-  credits: () => void;
   rename: (nickname: string) => void;
   closeRoom: () => void;
   leave: () => void;
@@ -749,46 +746,51 @@ function Lobby({
         ))}
       </ul>
       {error && <p role="alert">{error}</p>}
-      <div className="room-actions">
-        <a href="/">
-          <Monitor />
-          Modo local
-        </a>
-        <button onClick={credits}>
-          <Film />
-          Créditos
-        </button>
-        <button disabled={busy} onClick={leave}>
-          <LogOut />
-          Sair da sala
-        </button>
-      </div>
-      {room.host === user && (
-        <div className="close-room">
-          {confirmClose ? (
-            <>
-              <strong>Fechar a sala para todos?</strong>
-              <p>Todos serão desconectados e o convite deixará de funcionar.</p>
-              <div>
-                <button disabled={busy} onClick={() => confirm(false)}>
-                  Cancelar
-                </button>
-                <button disabled={busy} onClick={closeRoom}>
-                  Fechar para todos
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <button disabled={busy} onClick={() => confirm(true)}>
+      {room.host === user && confirmClose ? (
+        <div
+          className="close-room"
+          role="group"
+          aria-label="Confirmar encerramento"
+        >
+          <strong>Fechar a sala para todos?</strong>
+          <p>Todos serão desconectados e o convite deixará de funcionar.</p>
+          <div>
+            <button autoFocus disabled={busy} onClick={() => confirm(false)}>
+              Cancelar
+            </button>
+            <button disabled={busy} onClick={closeRoom}>
+              Fechar para todos
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="room-actions">
+            <a href="/">
+              <Monitor />
+              Modo local
+            </a>
+            <button disabled={busy} onClick={leave}>
+              <LogOut />
+              Sair da sala
+            </button>
+            {room.host === user && (
+              <button
+                className="end-room"
+                disabled={busy}
+                onClick={() => confirm(true)}
+              >
+                <Power />
                 Fechar sala
               </button>
-              {people.length > 1 && (
-                <p>Se você apenas sair, outra pessoa assume como anfitriã.</p>
-              )}
-            </>
+            )}
+          </div>
+          {room.host === user && people.length > 1 && (
+            <p className="host-hint">
+              Se você apenas sair, outra pessoa assume como anfitriã.
+            </p>
           )}
-        </div>
+        </>
       )}
     </div>
   );

@@ -727,10 +727,6 @@ dialog {
     grid-template-rows: 54px auto auto auto;
     --pitch: min(36svh, 19vw);
   }
-  header,
-  footer {
-    grid-column: 1/-1;
-  }
   header {
     height: 54px;
   }
@@ -1120,18 +1116,6 @@ main.masala {
   }
 }
 
-footer {
-  margin: auto auto 12px;
-  color: #d2cbc3;
-  font-size: 13px;
-}
-footer button {
-  padding: 0 16px;
-  border-radius: 12px;
-}
-footer button svg {
-  color: var(--gold);
-}
 /* O passo é compartilhado entre o trilho e a perspectiva de cada capa. */
 .rail {
   --step: 0;
@@ -1171,7 +1155,6 @@ main[data-mode="3"].surprise {
   }
 }
 header,
-footer,
 .options,
 .tabs,
 .odds,
@@ -1190,7 +1173,7 @@ main[data-spinning="true"] {
   --pitch: min(46vw, 30dvh, 268px);
 }
 main[data-spinning="true"]
-  :is(header, footer, .options, .tabs, .odds, .turn-name, .eyebrow) {
+  :is(header, .options, .tabs, .odds, .turn-name, .eyebrow) {
   display: none;
 }
 main[data-spinning="true"] .hero {
@@ -1261,21 +1244,6 @@ main[data-spinning="true"] .poster {
 }
 main[data-spinning="true"] .dust i {
   animation-play-state: paused;
-}
-footer button:is(:hover, :focus-visible) {
-  background: rgba(var(--rgb), 0.09);
-}
-footer button svg {
-  transition: translate 0.2s ease;
-}
-footer button:is(:hover, :focus-visible) svg {
-  translate: 0 -2px;
-}
-@media (max-width: 380px) {
-  footer button {
-    padding-inline: 0;
-    height: 56px;
-  }
 }
 dialog[data-premiere="true"]::backdrop {
   background: #030205ed;
@@ -1566,7 +1534,6 @@ main .round-panel .spin {
     width: 21px;
     height: 21px;
   }
-  footer,
   .controls p:empty {
     display: none;
   }
