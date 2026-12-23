@@ -3,7 +3,7 @@ import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
 import { roundRandom } from "./movies";
 import { lazy, Suspense } from "react";
-import { Radio } from "lucide-react";
+import { Radio, Settings, Vibrate } from "lucide-react";
 import { CastPicker } from "./CastPicker";
 import { activeIds, nameOf } from "./cast";
 import { lines, casinoTier, spectacle } from "./casino";
@@ -569,6 +569,17 @@ function App({ online: session }: { online?: RoomUI }) {
       </label>
     );
   }
+  async function toggleFullscreen() {
+    try {
+      await (document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen());
+    } catch {
+      open("");
+      msg("Tela cheia indisponível neste navegador.");
+    }
+  }
+  const peoplePanel = room ? "Sala" : "Quem escolhe?";
   const pairs = (arr: string[], fn = (x: string) => x) =>
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
@@ -617,36 +628,53 @@ function App({ online: session }: { online?: RoomUI }) {
           <ChevronDown size={15} />
         </button>
 
-        <nav>
+        <nav aria-label="Navegação principal">
+          <button
+            className="mobile-only"
+            aria-pressed={panel === peoplePanel}
+            onClick={() => open(peoplePanel)}
+          >
+            <Users />
+            <span>{room ? "Sala" : "Grupo"}</span>
+          </button>
           {[History, Heart, Eye].map((Icon, i) => {
             const k = Object.keys(collections)[i] as keyof typeof collections;
             return (
-              <button key={k} title={collections[k]} onClick={() => open(k)}>
+              <button
+                key={k}
+                aria-pressed={panel === k}
+                title={collections[k]}
+                onClick={() => open(k)}
+              >
                 <Icon />
                 <span>{collections[k]}</span>
               </button>
             );
           })}
+          <button
+            className="mobile-only"
+            aria-pressed={panel === "Ajustes"}
+            onClick={() => open("Ajustes")}
+          >
+            <Settings />
+            <span>Ajustes</span>
+          </button>
         </nav>
         <div className="flex gap-2">
+          <button
+            title="Estatísticas"
+            aria-label="Estatísticas"
+            onClick={() => open("Estatísticas")}
+          >
+            <Trophy />
+          </button>
           <button
             title={data.sound ? "Desativar som" : "Ativar som"}
             onClick={() => patch({ sound: !data.sound })}
           >
             {data.sound ? <Volume2 /> : <VolumeX />}
           </button>
-          <button
-            title="Tela cheia"
-            onClick={async () => {
-              try {
-                await (document.fullscreenElement
-                  ? document.exitFullscreen()
-                  : document.documentElement.requestFullscreen());
-              } catch {
-                msg("Tela cheia indisponível neste navegador.");
-              }
-            }}
-          >
+          <button title="Tela cheia" onClick={toggleFullscreen}>
             <Maximize />
           </button>
         </div>
@@ -763,38 +791,31 @@ function App({ online: session }: { online?: RoomUI }) {
                 "/12"
               : "")}
         </p>
+        {room && !busy && (turn.enabled || room.movie_id) && (
+          <div className="round-links">
+            {room.movie_id && !room.spinner && (
+              <button
+                onClick={() =>
+                  lastRound?.id === room.movie_id
+                    ? result(lastRound)
+                    : open("Votação")
+                }
+              >
+                <Film /> Votação
+              </button>
+            )}
+            {turn.enabled && !room.spinner && (
+              <button onClick={() => open("Quem gira?")}>
+                <Dices /> Quem gira?
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <footer inert={busy}>
-        <button onClick={() => open(room ? "Sala" : "Quem escolhe?")}>
-          <Users /> {room ? "Sala e convite" : "Quem escolhe?"}
+        <button onClick={() => open("Créditos")}>
+          <Film /> Créditos
         </button>
-        {room?.movie_id && !room.spinner ? (
-          <button
-            onClick={() =>
-              lastRound?.id === room.movie_id
-                ? result(lastRound)
-                : open("Votação")
-            }
-          >
-            <Film />
-            Votação
-          </button>
-        ) : (
-          <button onClick={() => open("Estatísticas")}>
-            <Trophy />
-            Estatísticas
-          </button>
-        )}
-        {turn.enabled ? (
-          <button onClick={() => open("Quem gira?")}>
-            <Dices />
-            Quem gira?
-          </button>
-        ) : (
-          <button onClick={() => open("Créditos")}>
-            <Film /> Créditos
-          </button>
-        )}
       </footer>
       <dialog
         data-premiere={panel === "Filme" && reveal}
@@ -851,6 +872,39 @@ function App({ online: session }: { online?: RoomUI }) {
                 back={() => result(m)}
               />
             )}
+          {panel === "Ajustes" && (
+            <div className="preferences">
+              <button
+                className="row"
+                role="switch"
+                aria-label="Som"
+                aria-checked={data.sound}
+                onClick={() => patch({ sound: !data.sound })}
+              >
+                {data.sound ? <Volume2 /> : <VolumeX />} Som{" "}
+                <span>{data.sound ? "Ligado" : "Desligado"}</span>
+              </button>
+              <button
+                className="row"
+                role="switch"
+                aria-label="Vibração"
+                aria-checked={data.vibration}
+                onClick={() => patch({ vibration: !data.vibration })}
+              >
+                <Vibrate /> Vibração{" "}
+                <span>{data.vibration ? "Ligada" : "Desligada"}</span>
+              </button>
+              <button className="row" onClick={toggleFullscreen}>
+                <Maximize /> Tela cheia
+              </button>
+              <button className="row" onClick={() => open("Estatísticas")}>
+                <Trophy /> Estatísticas
+              </button>
+              <button className="row" onClick={() => open("Créditos")}>
+                <Film /> Créditos
+              </button>
+            </div>
+          )}
           {panel === "Estatísticas" && (
             <>
               <div className="metrics">
