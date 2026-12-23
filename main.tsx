@@ -212,8 +212,13 @@ function App() {
     if (!reduced())
       gsap.fromTo(
         ".stage",
-        { opacity: 0.35, y: 10 },
-        { opacity: 1, y: 0, duration: 0.45 },
+        {
+          opacity: 0.35,
+          y: i === 1 ? -14 : 10,
+          x: [0, 0, 32, -24, 0][i],
+          scale: i === 4 ? 0.89 : 1,
+        },
+        { opacity: 1, y: 0, x: 0, scale: 1, duration: 0.45, overwrite: true },
       );
   }
   async function draw() {
@@ -262,8 +267,7 @@ function App() {
       lastPulse = 0;
     function renderStep() {
       const step = Math.round(progress.steps);
-      el.style.transform =
-        "translateX(calc(var(--pitch) * " + -progress.steps + "))";
+      el.style.setProperty("--step", String(progress.steps));
       if (
         step !== previous &&
         prefs.current.vibration &&
@@ -308,7 +312,7 @@ function App() {
       setStrip(finalFrame);
       setBad(suffering);
     });
-    el.style.transform = "";
+    el.style.removeProperty("--step");
     const full = await details;
     const winner =
       full &&
@@ -399,6 +403,8 @@ function App() {
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
     <main
+      data-mode={mode}
+      data-spinning={busy}
       className={casino ? "masala" : bad ? "bad" : mode >= 2 ? "surprise" : ""}
     >
       <div className="dust" aria-hidden>
@@ -414,7 +420,7 @@ function App() {
           />
         ))}
       </div>
-      <header>
+      <header inert={busy}>
         <button
           aria-label={"Participantes · " + groupLabel}
           className="duo"
@@ -490,7 +496,11 @@ function App() {
       <div className="stage">
         <div ref={rail} className="rail">
           {strip.map((film, i) => (
-            <div className="poster" key={film.id + "-" + i}>
+            <div
+              className="poster"
+              style={{ "--slot": i - 3 } as React.CSSProperties}
+              key={film.id + "-" + i}
+            >
               <strong>{film.title}</strong>
               <Poster m={film} />
             </div>
@@ -520,7 +530,7 @@ function App() {
         </div>
         <p role="status">{message}</p>
       </div>
-      <footer>
+      <footer inert={busy}>
         <button onClick={() => open("Quem escolhe?")}>
           <Users /> Quem escolhe?
         </button>
@@ -533,6 +543,7 @@ function App() {
         </button>
       </footer>
       <dialog
+        data-premiere={panel === "Filme" && reveal}
         ref={dialog}
         style={
           tier
