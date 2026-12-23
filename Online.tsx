@@ -1,8 +1,21 @@
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { QRCodeSVG } from "qrcode.react";
-import { Radio, Copy, Crown, ArrowLeft, LogOut, QrCode } from "lucide-react";
+import {
+  Star,
+  Copy,
+  Crown,
+  X,
+  LogOut,
+  QrCode,
+  UserPlus,
+  LogIn,
+  Ticket,
+  Users,
+  UserRound,
+} from "lucide-react";
 
+import { catalog } from "./movies";
 import "./online.css";
 
 type Room = {
@@ -242,6 +255,10 @@ export default function Online({
   }
   const votes = Object.values(room?.votes || {}),
     yes = votes.filter(Boolean).length;
+  const entry = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!id) entry.current?.showModal();
+  }, [id]);
   if (room) {
     const lobby = (
       <div className="online">
@@ -334,101 +351,167 @@ export default function Online({
       />
     );
   }
+  const returning = !joining && owned;
+  const ready = !!nick.trim() && (!joining || code.length === 6);
   return (
-    <main className="online">
-      <section>
-        <a href="/">
-          <ArrowLeft /> Modo local
-        </a>
-        <div className="eyebrow">
-          <Radio /> Cinema ou Sofrimento
-        </div>
-        <h2>Jogar online</h2>
-        {!db ? (
-          <p>Confira a URL e a chave pública do Supabase na Vercel.</p>
-        ) : (
-          <div className="box">
-            <div className="pair">
-              <button
-                className={!joining ? "primary" : ""}
-                aria-pressed={!joining}
-                onClick={() => {
-                  setJoining(false);
-                  warn("");
-                }}
+    <main className="entry">
+      <div className="entry-posters" aria-hidden="true">
+        {catalog.slice(0, 7).map((m) => (
+          <img key={m.id} src={"/" + m.id + ".jpg"} alt="" />
+        ))}
+      </div>
+      <dialog
+        ref={entry}
+        aria-labelledby="entry-title"
+        onCancel={() => location.assign("/")}
+      >
+        <article className="picker">
+          <a
+            className="close"
+            href="/"
+            aria-label="Voltar ao modo local"
+            title="Modo local"
+          >
+            <X size={19} />
+          </a>
+          <h2 id="entry-title">Jogar online</h2>
+          {!db ? (
+            <p>Confira a URL e a chave pública do Supabase na Vercel.</p>
+          ) : (
+            <>
+              <div
+                className="marquee"
+                key={joining ? "join" : returning ? "resume" : "create"}
               >
-                Criar sala
-              </button>
-              <button
-                className={joining ? "primary" : ""}
-                aria-pressed={joining}
-                onClick={() => {
-                  setJoining(true);
-                  warn("");
-                }}
+                <div className="cue">
+                  {returning
+                    ? "Sua sala está ativa"
+                    : joining
+                      ? "Convidado da sessão"
+                      : "Anfitrião da sessão"}
+                </div>
+                <div className="window">
+                  <div className="cast-count">
+                    {returning ? <Crown /> : <Star />}
+                    <b>
+                      {returning
+                        ? "Sala " + owned.code
+                        : nick.trim() || "Até 12 participantes"}
+                    </b>
+                    <Star />
+                  </div>
+                </div>
+              </div>
+              <div
+                className="entry-modes"
+                role="group"
+                aria-label="Acesso à sala"
               >
-                Entrar
-              </button>
-            </div>
-            {!joining && owned ? (
-              <p>
-                Você já é anfitrião. Volte à sala ou use “Sala e convite” →
-                “Sair da sala” para criar outra.
-              </p>
-            ) : (
-              <>
-                <label>
-                  Seu apelido
-                  <input
-                    maxLength={22}
-                    value={nick}
-                    placeholder="Como te chamam?"
-                    onChange={(e) => name(e.target.value)}
-                  />
-                </label>
-                {joining ? (
-                  <label>
-                    Código do convite
-                    <input
-                      value={code}
-                      maxLength={6}
-                      placeholder="Ex. A3B7C9"
-                      onChange={(e) => {
-                        enter(e.target.value.trim().toUpperCase());
-                        warn("");
-                      }}
-                    />
-                    <small>Use os 6 caracteres enviados pelo anfitrião.</small>
-                  </label>
-                ) : (
-                  <p>O código é gerado automaticamente.</p>
-                )}
-                <button
-                  className="primary"
-                  disabled={
-                    busy || !nick.trim() || (joining && code.length !== 6)
-                  }
-                  onClick={() => run(() => join(!joining))}
+                {[false, true].map((join) => (
+                  <button
+                    key={String(join)}
+                    aria-pressed={joining === join}
+                    disabled={busy}
+                    onClick={() => {
+                      setJoining(join);
+                      warn("");
+                    }}
+                  >
+                    {join ? (
+                      <>
+                        <LogIn /> Entrar
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus /> Criar sala
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
+              {returning ? (
+                <p>
+                  Para criar outra sala, volte à atual e escolha “Sair da sala”
+                  em “Sala e convite”.
+                </p>
+              ) : (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (ready && !busy) void run(() => join(!joining));
+                  }}
                 >
-                  {joining ? "Entrar na sala" : "Criar nova sala"}
+                  <label>
+                    <span className="cast-title">
+                      Seu apelido<span>{nick.length}/22</span>
+                    </span>
+                    <span className="entry-field">
+                      <UserRound />
+                      <input
+                        autoComplete="nickname"
+                        maxLength={22}
+                        value={nick}
+                        placeholder="Como te chamam?"
+                        onChange={(e) => {
+                          name(e.target.value);
+                          warn("");
+                        }}
+                      />
+                    </span>
+                  </label>
+                  {joining && (
+                    <label>
+                      <span className="cast-title">
+                        Código do convite<span>6 caracteres</span>
+                      </span>
+                      <span className="entry-field">
+                        <Ticket />
+                        <input
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          value={code}
+                          maxLength={6}
+                          placeholder="Ex. A3B7C9"
+                          onChange={(e) => {
+                            enter(e.target.value.trim().toUpperCase());
+                            warn("");
+                          }}
+                        />
+                      </span>
+                    </label>
+                  )}
+                  <button className="primary" disabled={busy || !ready}>
+                    {joining ? (
+                      <>
+                        <LogIn /> Entrar na sala
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus /> Criar nova sala
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+              {error && <p role="alert">{error}</p>}
+              {activeRooms.map((r) => (
+                <button
+                  key={r.id}
+                  className={returning && r.host === user ? "primary" : "row"}
+                  disabled={busy}
+                  onClick={() => run(() => resume(r.id, user))}
+                >
+                  {r.host === user ? <Crown /> : <Users />}Voltar à sala{" "}
+                  {r.code}
                 </button>
-              </>
-            )}
-            {activeRooms.map((r) => (
-              <button
-                key={r.id}
-                className={!joining && r.host === user ? "primary" : ""}
-                disabled={busy}
-                onClick={() => run(() => resume(r.id, user))}
-              >
-                {r.host === user && <Crown />}Voltar à sala {r.code}
-              </button>
-            ))}
-            <p>Até 12 pessoas · Sem cadastro</p>
-          </div>
-        )}
-        <p role="alert">{error}</p>
-      </section>
+              ))}
+              <div className="entry-note">
+                <Users /> Até 12 pessoas · Sem cadastro
+              </div>
+            </>
+          )}
+        </article>
+      </dialog>
     </main>
   );
 }
