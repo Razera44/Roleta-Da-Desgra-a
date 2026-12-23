@@ -1,17 +1,8 @@
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { QRCodeSVG } from "qrcode.react";
-import {
-  Radio,
-  Copy,
-  Dices,
-  Crown,
-  ArrowLeft,
-  LogOut,
-  QrCode,
-} from "lucide-react";
-import { catalog, pool, russianPool, detail } from "./movies";
-import type { Movie } from "./rules";
+import { Radio, Copy, Crown, ArrowLeft, LogOut, QrCode } from "lucide-react";
+
 import "./online.css";
 
 type Room = {
@@ -37,25 +28,30 @@ const invite =
   new URLSearchParams(location.search).get("sala")?.toUpperCase() || "";
 const link = (code: string) => location.origin + "/?sala=" + code;
 
+export type RoomUI = {
+  room: Room;
+  host: boolean;
+  busy: boolean;
+  live: boolean;
+  error: string;
+  draw: (mode: number, candidates: number[]) => Promise<void>;
+  lobby: React.ReactNode;
+  ballot: React.ReactNode;
+};
 export default function Online({
-  modes,
-  Poster,
+  Game,
 }: {
-  modes: string[];
-  Poster: ComponentType<{ m: Movie }>;
+  Game: ComponentType<{ online: RoomUI }>;
 }) {
   const [nick, name] = useState(localStorage.cineNick || ""),
     [code, enter] = useState(invite),
     [room, setRoom] = useState<Room>(),
-    [user, identify] = useState(""),
-    [mode, select] = useState(0);
+    [user, identify] = useState("");
   const [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [qr, toggle] = useState(false),
     [copied, copy] = useState(false),
     [live, connect] = useState(false);
-  const [movie, show] = useState<Movie>(),
-    [rolling, spin] = useState(false);
   const lock = useRef(false);
   const host = room?.host === user;
   async function run(action: () => Promise<void>) {
@@ -184,31 +180,6 @@ export default function Online({
     );
     return () => clearTimeout(timer);
   }, [room?.expires_at]);
-  useEffect(() => {
-    show(undefined);
-    spin(false);
-    if (!room?.movie_id) return;
-    const movieId = room.movie_id;
-    let active = true;
-    const remaining = Math.min(
-      4500,
-      Date.parse(room.drawn_at) + 4500 - Date.now(),
-    );
-    const animate =
-      remaining > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    spin(animate);
-    const timer = setTimeout(() => spin(false), animate ? remaining : 0);
-    const local = catalog.find((m) => m.id === movieId);
-    if (local) show(local);
-    else
-      detail(movieId).then((m) => {
-        if (active) show(m);
-      });
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [id, room?.round_no]);
   async function rpc(fn: string, args: object = {}) {
     const { error } = await db!.rpc(fn, { room_id: id, ...args });
     if (error) throw error;
@@ -224,26 +195,98 @@ export default function Online({
         prev && prev.round_no > result.data.round_no ? prev : result.data,
       );
   }
-  async function draw() {
-    const skip = new Set<number>(room?.movie_id ? [room.movie_id] : []);
-    const group =
-      mode === 3
-        ? await russianPool({}, skip, true)
-        : await pool(
-            mode === 2 ? Math.random() < 0.5 : mode !== 0,
-            mode === 4 ? { country: "India", casino: "1" } : {},
-            skip,
-            true,
-          );
-    if (!group?.list.length)
-      throw Error("Sem filmes disponíveis. Tente outro modo.");
-    await rpc("cine_draw", {
-      candidates: group.list.slice(0, 500).map((m) => m.id),
-      game_mode: mode,
-    });
-  }
   const votes = Object.values(room?.votes || {}),
     yes = votes.filter(Boolean).length;
+  if (room) {
+    const lobby = (
+      <div className="online">
+        <div className="box">
+          <div className="pair">
+            <button
+              onClick={() =>
+                run(async () => {
+                  await navigator.clipboard.writeText(link(room.code));
+                  copy(true);
+                  setTimeout(() => copy(false), 2500);
+                })
+              }
+            >
+              <Copy />
+              {copied ? "Copiado!" : "Copiar link"}
+            </button>
+            <button onClick={() => toggle(!qr)}>
+              <QrCode /> QR Code
+            </button>
+          </div>
+          {qr && (
+            <QRCodeSVG value={link(room.code)} marginSize={3} size={170} />
+          )}
+          <p>
+            {live ? "Ao vivo" : "Sincronizando…"} ·{" "}
+            {Object.keys(room.players).length}/12
+          </p>
+          <div className="members">
+            {Object.entries(room.players).map(([uid, n]) => (
+              <span key={uid}>
+                {uid === room.host && <Crown aria-label="Anfitrião" />}
+                {n}
+                {uid === user ? " (você)" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+        <a href="/">Modo local</a>
+        <button disabled={busy} onClick={() => run(() => rpc("cine_leave"))}>
+          <LogOut /> Sair da sala
+        </button>
+        <p role="alert">{error}</p>
+      </div>
+    );
+    const ballot = (
+      <div className="online">
+        <div className="box" aria-live="polite">
+          <div className="pair">
+            {[true, false].map((v) => (
+              <button
+                key={String(v)}
+                className={room.votes[user] === v ? "primary" : ""}
+                disabled={busy || user in room.votes}
+                onClick={() =>
+                  run(() =>
+                    rpc("cine_vote", {
+                      turn_number: room.round_no,
+                      accept_movie: v,
+                    }),
+                  )
+                }
+              >
+                {v ? "Aceito" : "Rejeito"} · {v ? yes : votes.length - yes}
+              </button>
+            ))}
+          </div>
+          <p>
+            {user in room.votes ? "Voto registrado" : "Você aceita este filme?"}
+          </p>
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </div>
+    );
+    return (
+      <Game
+        online={{
+          room,
+          host,
+          busy,
+          live,
+          error,
+          lobby,
+          ballot,
+          draw: (mode, candidates) =>
+            run(() => rpc("cine_draw", { game_mode: mode, candidates })),
+        }}
+      />
+    );
+  }
   return (
     <main className="online">
       <section>
@@ -253,10 +296,10 @@ export default function Online({
         <div className="eyebrow">
           <Radio /> Cinema ou Sofrimento
         </div>
-        <h2>{room ? "Sala " + room.code : "Jogar online"}</h2>
+        <h2>Jogar online</h2>
         {!db ? (
           <p>Confira a URL e a chave pública do Supabase na Vercel.</p>
-        ) : !room ? (
+        ) : (
           <div className="box">
             <label>
               Seu apelido
@@ -291,155 +334,6 @@ export default function Online({
             </button>
             <p>Até 12 pessoas · Sem cadastro</p>
           </div>
-        ) : (
-          <>
-            <div className="box">
-              <div className="pair">
-                <button
-                  onClick={() =>
-                    run(async () => {
-                      await navigator.clipboard.writeText(link(room.code));
-                      copy(true);
-                      setTimeout(() => copy(false), 2500);
-                    })
-                  }
-                >
-                  <Copy />
-                  {copied ? "Copiado!" : "Copiar link"}
-                </button>
-                <button onClick={() => toggle(!qr)}>
-                  <QrCode /> QR Code
-                </button>
-              </div>
-              {qr && (
-                <QRCodeSVG value={link(room.code)} marginSize={3} size={170} />
-              )}
-              <p>
-                {live ? "Ao vivo" : "Sincronizando…"} ·{" "}
-                {Object.keys(room.players).length}/12
-              </p>
-              <div className="members">
-                {Object.entries(room.players).map(([uid, n]) => (
-                  <span key={uid}>
-                    {uid === room.host && <Crown aria-label="Anfitrião" />}
-                    {n}
-                    {uid === user ? " (você)" : ""}
-                  </span>
-                ))}
-              </div>
-            </div>
-            {room.movie_id && (
-              <div className="box" aria-live="polite">
-                <p>
-                  Rodada {room.round_no} · {modes[room.mode]}
-                </p>
-                {rolling ? (
-                  <div className="rolling">
-                    <div
-                      key={room.round_no}
-                      style={{
-                        animationDelay:
-                          Math.min(0, Date.parse(room.drawn_at) - Date.now()) +
-                          "ms",
-                      }}
-                    >
-                      {Array.from({ length: 24 }, (_, i) => (
-                        <Poster
-                          key={i}
-                          m={catalog[(room.movie_id! + i) % catalog.length]}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {movie ? (
-                      <>
-                        <Poster m={movie} />
-                        <h3>{movie.title}</h3>
-                        <p>
-                          {movie.year} · ★{" "}
-                          {movie.score.toLocaleString("pt-BR", {
-                            maximumFractionDigits: 1,
-                          })}{" "}
-                          TMDB
-                        </p>
-                      </>
-                    ) : (
-                      <a
-                        href={
-                          "https://www.themoviedb.org/movie/" + room.movie_id
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Ver filme #{room.movie_id} no TMDB
-                      </a>
-                    )}
-                    <div className="pair">
-                      {[true, false].map((v) => (
-                        <button
-                          key={String(v)}
-                          className={room.votes[user] === v ? "primary" : ""}
-                          disabled={busy || user in room.votes}
-                          onClick={() =>
-                            run(() =>
-                              rpc("cine_vote", {
-                                turn_number: room.round_no,
-                                accept_movie: v,
-                              }),
-                            )
-                          }
-                        >
-                          {v ? "Aceito" : "Rejeito"} ·{" "}
-                          {v ? yes : votes.length - yes}
-                        </button>
-                      ))}
-                    </div>
-                    <p>
-                      {user in room.votes
-                        ? "Voto registrado"
-                        : "Você aceita este filme?"}
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
-            {host ? (
-              <div className="box">
-                <label>
-                  Modo de sorteio
-                  <select
-                    value={mode}
-                    onChange={(e) => select(+e.target.value)}
-                  >
-                    {modes.map((m, i) => (
-                      <option key={m} value={i}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="primary"
-                  disabled={busy || rolling}
-                  onClick={() => run(draw)}
-                >
-                  <Dices />
-                  Sortear filme
-                </button>
-                <small>Intervalo mínimo de 10 segundos entre sorteios</small>
-              </div>
-            ) : (
-              <p>{room.players[room.host]} comanda o sorteio.</p>
-            )}
-            <button
-              disabled={busy}
-              onClick={() => run(() => rpc("cine_leave"))}
-            >
-              <LogOut /> Sair da sala
-            </button>
-          </>
         )}
         <p role="alert">{error}</p>
       </section>

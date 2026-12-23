@@ -101,31 +101,29 @@
   color: #ffaf99;
   margin-top: 12px;
 }
-.online .box > img,
-.rolling {
-  width: 136px;
-  height: 204px;
-  border-radius: 12px;
-  margin: auto;
-  overflow: hidden;
-  box-shadow: 0 0 22px #ffbc3826;
-  outline: 2px solid var(--gold);
-}
-.rolling > div {
-  display: flex;
-  width: max-content;
-  animation: online-roll 4.5s cubic-bezier(0.15, 0.6, 0.18, 1) both;
-}
-.rolling img {
-  width: 136px;
-  height: 204px;
-  object-fit: cover;
-}
-@keyframes online-roll {
-  to {
-    transform: translateX(-3128px);
-  }
-}
 main.online {
   display: flex;
+}
+dialog .online {
+  text-align: center;
+}
+dialog .online > a {
+  margin-right: 18px;
+}
+.options {
+  overflow-wrap: anywhere;
+}
+.tabs button:disabled,
+.spin:disabled {
+  cursor: default;
+}
+dialog .online .box {
+  padding: 12px;
+  gap: 9px;
+}
+dialog .online .box p {
+  margin: 0;
+}
+dialog .online button {
+  margin: 0;
 }

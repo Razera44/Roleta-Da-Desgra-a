@@ -47,10 +47,10 @@ const curated = [
   205321, 17473, 22293, 116977, 496320, 180680, 273505, 396643, 14164, 10214,
   5491, 13805,
 ];
-function shuffle<T>(items: T[]) {
+function shuffle<T>(items: T[], random = Math.random) {
   const out = items.slice();
   for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
@@ -63,9 +63,19 @@ export function initial(bad: boolean, surprise = false, country = "") {
   const other = sample(!bad);
   return first.map((m, i) => (i % 2 ? other[i] : m));
 }
-export function reel(list: Movie[], winner: Movie) {
-  const size = 22 + Math.floor(Math.random() * 19);
-  const others = shuffle(list.filter((m) => m.id !== winner.id));
+// Apenas a animação é reproduzível. O vencedor vem do banco.
+export function roundRandom(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+export function reel(list: Movie[], winner: Movie, random = Math.random) {
+  const size = 22 + Math.floor(random() * 19);
+  const others = shuffle(
+    list.filter((m) => m.id !== winner.id),
+    random,
+  );
   if (!others.length) return Array<Movie>(size).fill(winner);
   // Reserve the six neighbors first so the final frame has no duplicates when possible.
   const neighbors = Array.from(
@@ -75,7 +85,7 @@ export function reel(list: Movie[], winner: Movie) {
   const lead: Movie[] = [];
   let bag = others.slice(6);
   while (lead.length < size - 7) {
-    if (!bag.length) bag = shuffle(others);
+    if (!bag.length) bag = shuffle(others, random);
     const previous = lead.at(-1) ?? neighbors[0];
     if (bag.length > 1 && bag.at(-1)?.id === previous.id)
       bag.unshift(bag.pop()!);
@@ -89,22 +99,22 @@ export function reel(list: Movie[], winner: Movie) {
   ];
 }
 
-export function spinPlan(distance: number) {
-  const reverse = Math.random() < 0.35;
+export function spinPlan(distance: number, random = Math.random) {
+  const reverse = random() < 0.35;
   const start = reverse ? distance : 0;
   const end = distance - start;
   const direction = reverse ? -1 : 1;
-  const roll = Math.random();
+  const roll = random();
   // Sometimes coast one more slot, sometimes settle back a fraction of a poster.
   const offset =
     roll < 0.32
-      ? 0.85 + Math.random() * 0.35
+      ? 0.85 + random() * 0.35
       : roll < 0.6
-        ? -0.12 - Math.random() * 0.21
+        ? -0.12 - random() * 0.21
         : 0;
-  const duration = 3.8 + Math.random() * 1.7;
-  const acceleration = 0.12 + Math.random() * 0.15;
-  const braking = 0.48 + Math.random() * 0.17;
+  const duration = 3.8 + random() * 1.7;
+  const acceleration = 0.12 + random() * 0.15;
+  const braking = 0.48 + random() * 0.17;
   const cruise = 1 - acceleration - braking;
   // Integrate a linear ramp, constant velocity and a quadratic deceleration.
   const speed = (distance - offset) / (acceleration / 2 + cruise + braking / 3);
@@ -125,8 +135,7 @@ export function spinPlan(distance: number) {
   if (offset)
     phases.push({
       steps: end,
-      duration:
-        offset > 0 ? 0.65 + Math.random() * 0.45 : 0.32 + Math.random() * 0.2,
+      duration: offset > 0 ? 0.65 + random() * 0.45 : 0.32 + random() * 0.2,
       ease: "sine.inOut",
     });
   return { reverse, start, end, phases };

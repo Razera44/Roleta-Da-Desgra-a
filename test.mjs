@@ -264,3 +264,18 @@ test("Maior discordância inclui os novos participantes", () => {
   };
   assert.equal(stats(d).split.gap, 10);
 });
+
+import {roundRandom} from "./movies.ts";
+test("Salas reproduzem a mesma roleta, com o filme do banco no centro",()=>{
+  function play(seed) {
+    const random=roundRandom(seed)
+    const cards=reel(catalog,catalog[0],random)
+    const plan=spinPlan(cards.length,random)
+    return {cards,plan}
+  }
+  for(let seed=1;seed<=20;seed++){
+    const {cards,plan}=play(seed)
+    assert.deepEqual(play(seed),{cards,plan})
+    assert.equal(cards.at(-4).id,catalog[0].id)
+  }
+})

@@ -1,3 +1,5 @@
+import type { RoomUI } from "./Online";
+import { roundRandom } from "./movies";
 import { lazy, Suspense } from "react";
 import { Radio } from "lucide-react";
 import { CastPicker } from "./CastPicker";
@@ -130,11 +132,12 @@ const collections = {
   favorites: "Favoritos",
   seen: "Assistidos",
 };
-function App() {
+function App({ online: session }: { online?: RoomUI }) {
   const [data, save] = useState(load),
     [mode, setMode] = useState(0),
     [bad, setBad] = useState(false),
-    [busy, spin] = useState(false),
+    [drawing, spin] = useState(false),
+    [playingRound, setPlayingRound] = useState(false),
     [strip, setStrip] = useState(() => initial(false)),
     [message, msg] = useState(""),
     [panel, open] = useState(""),
@@ -147,6 +150,7 @@ function App() {
   const prefs = useRef(data);
   prefs.current = data;
 
+  const busy = drawing || playingRound;
   const casino = mode === 4;
   const activeFilters = casino
     ? { ...filters, country: "India", casino: "1", level: "" }
@@ -245,7 +249,7 @@ function App() {
       spin(false);
       return;
     }
-    if (mode === 3) suffering = group.choice.score <= 4.5;
+    if (mode === 3 && group.choice) suffering = group.choice.score <= 4.5;
     if (!group.choice && mode === 2) {
       suffering = !suffering;
       group = await pool(suffering, filters, skip, data.preferTrash);
@@ -256,9 +260,78 @@ function App() {
       spin(false);
       return;
     }
+    if (session) {
+      msg("");
+      await session.draw(
+        mode,
+        list.slice(0, 500).map((m) => m.id),
+      );
+      spin(false);
+      return;
+    }
+    await animate(choice, list, mode, suffering, online);
+  }
+  const room = session?.room;
+  const guest = !!session && !session.host;
+  const [lastRound, remember] = useState<Movie>();
+  const running = useRef<gsap.core.Timeline | null>(null);
+  useEffect(() => {
+    if (!room?.movie_id) return;
+    let cancelled = false;
+    const id = room.movie_id;
+    open("");
+    setMode(room.mode);
+    setBad(room.mode === 1);
+    setPlayingRound(true);
+    msg("Preparando a sessão…");
+    const local = catalog.find((m) => m.id === id);
+    Promise.resolve(local ?? detail(id)).then((choice) => {
+      if (cancelled) return;
+      if (!choice) {
+        setPlayingRound(false);
+        msg("Filme indisponível. Abra a votação.");
+        return;
+      }
+      const suffering =
+        room.mode === 1 || room.mode === 4 || choice.score <= 4.5;
+      const covers = catalog.filter((m) =>
+        room.mode === 4
+          ? m.country.includes("India")
+          : room.mode >= 2 || eligible(m, suffering, {}),
+      );
+      void animate(
+        choice,
+        covers.length >= 7 ? covers : catalog,
+        room.mode,
+        suffering,
+        false,
+        room,
+      );
+    });
+    return () => {
+      cancelled = true;
+      running.current?.kill();
+    };
+  }, [room?.id, room?.round_no]);
+  async function animate(
+    choice: Movie,
+    list: Movie[],
+    mode: number,
+    suffering: boolean,
+    online: boolean,
+    round?: RoomUI["room"],
+  ) {
+    const casino = mode === 4;
+    const elapsed = round
+      ? Math.max(0, (Date.now() - Date.parse(round.drawn_at)) / 1000)
+      : 0;
+    const fresh = !round || elapsed < 6;
+    const random = round
+      ? roundRandom(choice.id + round.round_no * 7919)
+      : Math.random;
     const details = online ? detail(choice.id) : Promise.resolve(choice);
-    const slots = reel(list, choice);
-    const { reverse, start, end, phases } = spinPlan(slots.length);
+    const slots = reel(list, choice, random);
+    const { reverse, start, end, phases } = spinPlan(slots.length, random);
     const sequence = reverse
       ? [...slots.reverse(), ...strip]
       : [...strip, ...slots];
@@ -291,7 +364,7 @@ function App() {
         );
       previous = step;
     }
-    if (!reduced()) {
+    if (fresh && !reduced()) {
       flushSync(() => {
         setBad(mode === 1);
         setStrip(sequence);
@@ -308,7 +381,8 @@ function App() {
       renderStep();
       const timeline = gsap.timeline({ paused: true, onUpdate: renderStep });
       for (const phase of phases) timeline.to(progress, phase);
-      await timeline.play();
+      running.current = timeline;
+      await timeline.play(Math.min(elapsed, timeline.duration() - 0.01));
     }
     flushSync(() => {
       setStrip(finalFrame);
@@ -330,14 +404,22 @@ function App() {
       winner.reason = spectacle(choice) || undefined;
     }
     if (mode === 3) winner.russian = true;
-    if (prefs.current.vibration && !reduced())
+    if (fresh && prefs.current.vibration && !reduced())
       navigator.vibrate?.(suffering ? [42, 65, 42] : [20, 45, 65]);
     if (!casino && suffering && data.preferTrash)
       winner.reason = trashReason(choice) || undefined;
-    patch({ history: [winner, ...data.history].slice(0, 1000) });
-    msg(online ? "" : "Catálogo local · TMDB");
-    result(winner, true);
-    spin(false);
+    if (round) remember(winner);
+    if (
+      fresh &&
+      (!round || localStorage.lastCineRound !== round.id + ":" + round.round_no)
+    ) {
+      if (round) localStorage.lastCineRound = round.id + ":" + round.round_no;
+      patch({ history: [winner, ...prefs.current.history].slice(0, 1000) });
+    }
+    msg(round || online ? "" : "Catálogo local · TMDB");
+    result(winner, fresh);
+    if (round) setPlayingRound(false);
+    else spin(false);
   }
   function toggle(k: "favorites" | "seen", m: Movie) {
     const arr = data[k];
@@ -423,18 +505,29 @@ function App() {
         ))}
       </div>
       <header inert={busy}>
-        {configured && (
-          <a href="?online" className="play-online">
-            <Radio /> Online
-          </a>
+        {room ? (
+          <button className="play-online" onClick={() => open("Sala")}>
+            <Radio />
+            {room.code}
+          </button>
+        ) : (
+          configured && (
+            <a href="?online" className="play-online">
+              <Radio /> Online
+            </a>
+          )
         )}
         <button
-          aria-label={"Participantes · " + groupLabel}
+          aria-label={
+            room ? "Participantes da sala" : "Participantes · " + groupLabel
+          }
           className="duo"
-          onClick={() => open("Quem escolhe?")}
+          onClick={() => open(room ? "Sala" : "Quem escolhe?")}
         >
           <Users />
-          <span>{groupLabel}</span>
+          <span>
+            {room ? Object.keys(room.players).length + " na sala" : groupLabel}
+          </span>
           <ChevronDown size={15} />
         </button>
 
@@ -484,7 +577,7 @@ function App() {
             <button
               key={i}
               aria-pressed={i === mode}
-              disabled={busy}
+              disabled={busy || guest}
               onClick={() => change(i)}
             >
               <Icon />
@@ -517,35 +610,65 @@ function App() {
         <div className="focus"></div>
       </div>
       <div className="controls">
-        <button disabled={busy} className="spin" onClick={draw}>
+        <button
+          disabled={busy || guest || session?.busy}
+          className="spin"
+          onClick={draw}
+        >
           <Dices />
-          {busy ? "Sorteando…" : "Sortear filme"}
+          {busy ? "Sorteando…" : guest ? "Aguardando sorteio" : "Sortear filme"}
         </button>
-        <div className="options">
-          <button disabled={busy} onClick={() => open("Filtros")}>
-            <SlidersHorizontal />
-            Filtros {count || ""}
-          </button>
-          <button
-            role="switch"
-            aria-checked={data.avoid}
-            disabled={busy}
-            onClick={() => patch({ avoid: !data.avoid })}
-          >
-            <i />
-            Evitar repetidos
-          </button>
-        </div>
-        <p role="status">{message}</p>
+        {guest ? (
+          <div className="options">Sorteio por {room?.players[room.host]}</div>
+        ) : (
+          <div className="options">
+            <button disabled={busy} onClick={() => open("Filtros")}>
+              <SlidersHorizontal />
+              Filtros {count || ""}
+            </button>
+            <button
+              role="switch"
+              aria-checked={data.avoid}
+              disabled={busy}
+              onClick={() => patch({ avoid: !data.avoid })}
+            >
+              <i />
+              Evitar repetidos
+            </button>
+          </div>
+        )}
+        <p role="status">
+          {message ||
+            session?.error ||
+            (session
+              ? (session.live ? "Ao vivo" : "Sincronizando…") +
+                " · " +
+                Object.keys(session.room.players).length +
+                "/12"
+              : "")}
+        </p>
       </div>
       <footer inert={busy}>
-        <button onClick={() => open("Quem escolhe?")}>
-          <Users /> Quem escolhe?
+        <button onClick={() => open(room ? "Sala" : "Quem escolhe?")}>
+          <Users /> {room ? "Sala e convite" : "Quem escolhe?"}
         </button>
-        <button onClick={() => open("Estatísticas")}>
-          <Trophy />
-          Estatísticas
-        </button>
+        {room?.movie_id ? (
+          <button
+            onClick={() =>
+              lastRound?.id === room.movie_id
+                ? result(lastRound)
+                : open("Votação")
+            }
+          >
+            <Film />
+            Votação
+          </button>
+        ) : (
+          <button onClick={() => open("Estatísticas")}>
+            <Trophy />
+            Estatísticas
+          </button>
+        )}
         <button onClick={() => open("Créditos")}>
           <Film /> Créditos
         </button>
@@ -582,9 +705,13 @@ function App() {
             <X />
           </button>
           <h2>
-            {collections[panel as keyof typeof collections] ||
-              (panel === "Filme" ? m?.title : panel)}
+            {panel === "Sala"
+              ? "Sala " + room?.code
+              : collections[panel as keyof typeof collections] ||
+                (panel === "Filme" ? m?.title : panel)}
           </h2>
+          {panel === "Sala" && session?.lobby}
+          {panel === "Votação" && session?.ballot}
           {(panel === "Bingo Trash" || panel === "Bingo Indiano") &&
             m &&
             data.sessions[sessionKey] && (
@@ -844,6 +971,7 @@ function App() {
                     : "Vocês escaparam!"}
                 </p>
               )}
+              {room?.movie_id === m.id && session?.ballot}
               <div className="info">
                 <Poster m={m} />
                 <div>
@@ -996,27 +1124,29 @@ function App() {
                   })}
                 </div>
               )}
-              <button
-                className="refuse"
-                onClick={() => {
-                  if (
-                    (m.casino || m.score <= 4.5) &&
-                    data.sessions[sessionKey]
-                  ) {
-                    bingo(m);
-                    return;
-                  }
-                  patch({ refused: data.refused + 1 });
-                  msg("Desistências do grupo · " + (data.refused + 1));
-                  open("");
-                }}
-              >
-                <Skull />
-                {(m.casino || m.score <= 4.5) &&
-                data.sessions[sessionKey]?.loser !== undefined
-                  ? "Ver desistência do desafio"
-                  : "Me recuso a assistir isso"}
-              </button>
+              {!room && (
+                <button
+                  className="refuse"
+                  onClick={() => {
+                    if (
+                      (m.casino || m.score <= 4.5) &&
+                      data.sessions[sessionKey]
+                    ) {
+                      bingo(m);
+                      return;
+                    }
+                    patch({ refused: data.refused + 1 });
+                    msg("Desistências do grupo · " + (data.refused + 1));
+                    open("");
+                  }}
+                >
+                  <Skull />
+                  {(m.casino || m.score <= 4.5) &&
+                  data.sessions[sessionKey]?.loser !== undefined
+                    ? "Ver desistência do desafio"
+                    : "Me recuso a assistir isso"}
+                </button>
+              )}
             </>
           )}
           {panel === "Créditos" && (
@@ -1049,7 +1179,7 @@ const Online = lazy(() => import("./Online"));
 createRoot(document.getElementById("root")!).render(
   query.has("online") || query.has("sala") ? (
     <Suspense fallback={<main>Preparando a sala…</main>}>
-      <Online modes={modes} Poster={Poster} />
+      <Online Game={App} />
     </Suspense>
   ) : (
     <App />
