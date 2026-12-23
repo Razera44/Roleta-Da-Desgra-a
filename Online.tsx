@@ -9,6 +9,9 @@ type Room = {
   id: string;
   code: string;
   host: string;
+  spinner?: string | null;
+  played?: string[];
+  picked_at?: string | null;
   players: Record<string, string>;
   votes: Record<string, boolean>;
   round_no: number;
@@ -31,6 +34,8 @@ const link = (code: string) => location.origin + "/?sala=" + code;
 export type RoomUI = {
   room: Room;
   host: boolean;
+  user: string;
+  pick: () => void;
   busy: boolean;
   live: boolean;
   error: string;
@@ -276,6 +281,8 @@ export default function Online({
         online={{
           room,
           host,
+          user,
+          pick: () => run(() => rpc("cine_pick")),
           busy,
           live,
           error,

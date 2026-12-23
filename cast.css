@@ -296,3 +296,27 @@
     display: none;
   }
 }
+.turn-drum {
+  animation: turn-roll 3s cubic-bezier(0.18, 0.03, 0.13, 1) both;
+}
+@keyframes turn-roll {
+  to {
+    transform: translateY(-1620px);
+  }
+}
+.turn-names,
+.turn-name {
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--gold);
+}
+.turn-name {
+  max-width: 90vw;
+  font-weight: 750;
+  padding: 3px 9px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-drum {
+    display: none;
+  }
+}

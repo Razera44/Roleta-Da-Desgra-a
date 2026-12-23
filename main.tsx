@@ -1,3 +1,4 @@
+import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
 import { roundRandom } from "./movies";
 import { lazy, Suspense } from "react";
@@ -272,11 +273,25 @@ function App({ online: session }: { online?: RoomUI }) {
     await animate(choice, list, mode, suffering, online);
   }
   const room = session?.room;
-  const guest = !!session && !session.host;
+  const turn = useTurn(session);
+  const guest = turn.enabled
+    ? !turn.mine || turn.picking
+    : !!session && !session.host;
+  useEffect(() => {
+    if (
+      turn.enabled &&
+      room?.picked_at &&
+      Date.now() - Date.parse(room.picked_at) < 3100
+    )
+      open("Quem gira?");
+    else if (!turn.enabled && panel === "Quem gira?") open("");
+  }, [room?.picked_at, turn.enabled]);
+  const pickTurn = turn.waiting && session?.host;
+
   const [lastRound, remember] = useState<Movie>();
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
-    if (!room?.movie_id) return;
+    if (!room?.movie_id || room.spinner) return;
     let cancelled = false;
     const id = room.movie_id;
     open("");
@@ -611,15 +626,45 @@ function App({ online: session }: { online?: RoomUI }) {
       </div>
       <div className="controls">
         <button
-          disabled={busy || guest || session?.busy}
+          disabled={
+            busy ||
+            session?.busy ||
+            (pickTurn ? !turn.canPick : guest || (!!room && !turn.canRoll))
+          }
           className="spin"
-          onClick={draw}
+          onClick={pickTurn ? session.pick : draw}
         >
           <Dices />
-          {busy ? "Sorteando…" : guest ? "Aguardando sorteio" : "Sortear filme"}
+          {busy
+            ? "Sorteando…"
+            : pickTurn
+              ? "Sortear quem gira"
+              : guest
+                ? "Aguardando sorteio"
+                : "Sortear filme"}
         </button>
+        {turn.enabled && room?.spinner && !turn.picking && (
+          <button className="turn-name" onClick={() => open("Quem gira?")}>
+            {turn.mine
+              ? "Sua vez de girar"
+              : "Vez de " + room.players[room.spinner]}
+            {session?.host && turn.canPass ? " · Passar vez" : ""}
+          </button>
+        )}
         {guest ? (
-          <div className="options">Sorteio por {room?.players[room.host]}</div>
+          <div className="options">
+            {turn.enabled ? (
+              <span>
+                {turn.waiting
+                  ? "O anfitrião sorteia a vez"
+                  : turn.picking
+                    ? "Sorteando…"
+                    : "Aguardando o giro"}
+              </span>
+            ) : (
+              <>Sorteio por {room?.players[room.host]}</>
+            )}
+          </div>
         ) : (
           <div className="options">
             <button disabled={busy} onClick={() => open("Filtros")}>
@@ -669,9 +714,16 @@ function App({ online: session }: { online?: RoomUI }) {
             Estatísticas
           </button>
         )}
-        <button onClick={() => open("Créditos")}>
-          <Film /> Créditos
-        </button>
+        {turn.enabled ? (
+          <button onClick={() => open("Quem gira?")}>
+            <Dices />
+            Quem gira?
+          </button>
+        ) : (
+          <button onClick={() => open("Créditos")}>
+            <Film /> Créditos
+          </button>
+        )}
       </footer>
       <dialog
         data-premiere={panel === "Filme" && reveal}
@@ -710,7 +762,19 @@ function App({ online: session }: { online?: RoomUI }) {
               : collections[panel as keyof typeof collections] ||
                 (panel === "Filme" ? m?.title : panel)}
           </h2>
-          {panel === "Sala" && session?.lobby}
+          {panel === "Quem gira?" && session && (
+            <Turn session={session} turn={turn} close={() => open("")} />
+          )}
+          {panel === "Sala" && (
+            <>
+              {session?.lobby}
+              {turn.enabled && (
+                <button onClick={() => open("Créditos")}>
+                  <Film /> Créditos
+                </button>
+              )}
+            </>
+          )}
           {panel === "Votação" && session?.ballot}
           {(panel === "Bingo Trash" || panel === "Bingo Indiano") &&
             m &&
