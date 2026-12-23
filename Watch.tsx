@@ -6,10 +6,12 @@ import type { Movie } from "./rules";
 export function Watch({
   id,
   film,
+  tie,
   back,
 }: {
   id: number;
   film?: Movie;
+  tie: boolean;
   back: (movie: Movie) => void;
 }) {
   const [movie, set] = useState<Movie | null>();
@@ -28,7 +30,7 @@ export function Watch({
   return (
     <section className="watch">
       <div className="approved">
-        <Check /> Todos aceitaram
+        <Check /> {tie ? "Filme aprovado no desempate" : "Todos aceitaram"}
       </div>
       <strong>{current?.title || "Filme da rodada"}</strong>
       {movie === undefined ? (

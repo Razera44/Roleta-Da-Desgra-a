@@ -36,6 +36,7 @@ type Room = {
   picked_at?: string | null;
   players: Record<string, string>;
   votes: Record<string, boolean>;
+  tie_accepted: boolean | null;
   round_no: number;
   movie_id: number | null;
   mode: number;
@@ -400,6 +401,12 @@ export default function Online({
             {user in room.votes ? "Voto registrado" : "Você aceita este filme?"}
           </p>
           <small>Se todos aceitarem, você verá onde assistir.</small>
+          {Object.keys(room.players).length % 2 === 0 && (
+            <p>
+              Empate após o último voto? A sorte decide, com 50% de chance para
+              cada lado.
+            </p>
+          )}
           <br />
           <small>
             {Math.floor(Object.keys(room.players).length / 2) + 1}{" "}

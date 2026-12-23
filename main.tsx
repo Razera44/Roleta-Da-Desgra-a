@@ -404,7 +404,9 @@ function App({ online: session }: { online?: RoomUI }) {
   const [lastRound, remember] = useState<Movie>();
   const frame = useRef(0);
   const accepted =
-    room?.movie_id && !room.spinner && unanimous(room.players, room.votes)
+    room?.movie_id &&
+    !room.spinner &&
+    (room.tie_accepted || unanimous(room.players, room.votes))
       ? room.movie_id
       : null;
   const announced = useRef("");
@@ -447,7 +449,7 @@ function App({ online: session }: { online?: RoomUI }) {
     }
     let cancelled = false;
     const id = room.movie_id;
-    if (unanimous(room.players, room.votes)) {
+    if (room.tie_accepted || unanimous(room.players, room.votes)) {
       setPlayingRound(false);
       remember(catalog.find((m) => m.id === id));
       return;
@@ -1073,7 +1075,14 @@ function App({ online: session }: { online?: RoomUI }) {
                 (panel === "Filme" ? m?.title : panel)}
           </h2>
           {panel === "Quem gira?" && session && (
-            <Turn session={session} turn={turn} close={() => open("")} />
+            <>
+              {room?.tie_accepted === false && !room.spinner && (
+                <p role="status">
+                  Empate · O sorteio de desempate rejeitou o filme.
+                </p>
+              )}
+              <Turn session={session} turn={turn} close={() => open("")} />
+            </>
           )}
           {panel === "Personalizada" && (
             <Custom
@@ -1107,6 +1116,7 @@ function App({ online: session }: { online?: RoomUI }) {
           {panel === "Onde assistir" && accepted && (
             <Watch
               key={accepted}
+              tie={room?.tie_accepted === true}
               id={accepted}
               film={lastRound?.id === accepted ? lastRound : undefined}
               back={result}
