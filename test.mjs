@@ -321,3 +321,16 @@ test("Plataformas brasileiras sem duplicatas por categoria",()=>{
   assert.equal(list.length,5);
   assert.ok(list.every(group=>group.services.length===1));
 });
+
+import {listReel} from './movies.ts';
+test("Lista personalizada mantém o vencedor no centro, sem incluir filmes externos",()=>{
+ for(const n of [1,2,3,7,50]){
+ const items=catalog.slice(0,n);
+ for(const winner of items){
+ const slots=listReel(items,winner);
+ assert.equal(slots.at(-4).id,winner.id);
+ assert.ok(slots.every(item=>items.includes(item)));
+ if(n>1)assert.ok(slots.every((m,i)=>!i||slots[i-1].id!==m.id));
+ }
+ }
+});

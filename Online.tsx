@@ -1,3 +1,4 @@
+import type { Suggestion } from "./Custom";
 import { calibrate, roomNow } from "./roomClock";
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { createClient } from "@supabase/supabase-js";
@@ -24,6 +25,8 @@ import { catalog } from "./movies";
 import "./online.css";
 
 type Room = {
+  suggestions: Record<string, Suggestion>;
+  drawn_list: Record<string, Suggestion>;
   revision: number;
   id: string;
   code: string;
@@ -58,7 +61,8 @@ export type RoomUI = {
   busy: boolean;
   live: boolean;
   error: string;
-  draw: (mode: number, candidates: number[]) => Promise<void>;
+  suggest: (movie: Suggestion, remove: boolean) => Promise<void>;
+  draw: (mode: number, candidates: number[], avoid?: boolean) => Promise<void>;
   lobby: () => React.ReactNode;
   ballot: React.ReactNode;
 };
@@ -418,8 +422,20 @@ export default function Online({
           error,
           lobby,
           ballot,
-          draw: (mode, candidates) =>
-            run(() => rpc("cine_draw", { game_mode: mode, candidates })),
+          suggest: (m, remove) =>
+            run(() =>
+              rpc("cine_suggest", {
+                film_id: m.id,
+                film_title: m.title.slice(0, 160),
+                film_year: m.year || 0,
+                poster_path: m.poster || null,
+                removing: remove,
+              }),
+            ),
+          draw: (mode, candidates, avoid = true) =>
+            mode === 5
+              ? run(() => rpc("cine_draw_list", { avoid }))
+              : run(() => rpc("cine_draw", { game_mode: mode, candidates })),
         }}
       />
     );

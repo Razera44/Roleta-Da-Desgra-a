@@ -1,9 +1,12 @@
+import { Custom, asMovie, type Suggestion } from "./Custom";
+import { illuminate } from "./ambient";
+import { ListPlus } from "lucide-react";
 import { Watch } from "./Watch";
 import { unanimous } from "./watch";
 import { roomNow, pickDuration, startDelay } from "./roomClock";
 import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
-import { roundRandom } from "./movies";
+import { roundRandom, listReel } from "./movies";
 import { lazy, Suspense } from "react";
 import { Radio, Settings, Vibrate, Hourglass } from "lucide-react";
 import { CastPicker } from "./CastPicker";
@@ -75,6 +78,7 @@ const jokes = [
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ids = new Set(catalog.map((m) => m.id));
 function Poster({ m }: { m: Movie }) {
+  if (!m.poster && !ids.has(m.id)) return null;
   return (
     <img
       alt={m.title}
@@ -130,12 +134,19 @@ const modes = [
   "Surpresa",
   "Roleta Russa",
   "Cassino Indiano",
+  "Personalizada",
 ];
 const collections = {
   history: "Histórico",
   favorites: "Favoritos",
   seen: "Assistidos",
 };
+function preview(list: Movie[]) {
+  return Array.from(
+    { length: 7 },
+    (_, i) => list[(i + list.length * 3 - 3) % list.length],
+  );
+}
 function App({ online: session }: { online?: RoomUI }) {
   const groupKey =
     session && "cineGroup:" + session.user + ":" + session.room.id;
@@ -184,6 +195,41 @@ function App({ online: session }: { online?: RoomUI }) {
   prefs.current = data;
 
   const busy = drawing || playingRound;
+  const [localList, setLocalList] = useState<Suggestion[]>(() => {
+    try {
+      const items = JSON.parse(localStorage.cineList);
+      return Array.isArray(items) ? items : [];
+    } catch {
+      return [];
+    }
+  });
+  const suggestions = session
+    ? Object.values(session.room.suggestions ?? {})
+    : localList;
+  const customFilms = suggestions.map(asMovie);
+  function editList({ id, title, year, poster }: Suggestion, remove: boolean) {
+    const item = { id, title, year, poster };
+    if (session) {
+      void session.suggest(item, remove);
+      return;
+    }
+    const next = remove
+      ? localList.filter((m) => m.id !== id)
+      : [...localList, item];
+    setLocalList(next);
+    try {
+      localStorage.cineList = JSON.stringify(next);
+    } catch {
+      msg("Lista disponível apenas nesta aba.");
+    }
+  }
+  useEffect(() => {
+    if (mode === 5 && !busy)
+      setStrip(customFilms.length ? preview(customFilms) : []);
+  }, [mode, suggestions.map((s) => s.id).join(",")]);
+  useEffect(() => {
+    if (rail.current && strip.length <= 7) illuminate(rail.current, 3, true);
+  }, [strip]);
   const casino = mode === 4;
   const activeFilters = casino
     ? { ...filters, country: "India", casino: "1", level: "" }
@@ -254,7 +300,13 @@ function App({ online: session }: { online?: RoomUI }) {
     setBad(i === 1);
     msg("");
     setStrip(
-      i === 4 ? initial(true, false, "India") : initial(i === 1, i >= 2),
+      i === 5
+        ? customFilms.length
+          ? preview(customFilms)
+          : []
+        : i === 4
+          ? initial(true, false, "India")
+          : initial(i === 1, i >= 2),
     );
     if (!reduced())
       gsap.fromTo(
@@ -262,7 +314,7 @@ function App({ online: session }: { online?: RoomUI }) {
         {
           opacity: 0.35,
           y: i === 1 ? -14 : 10,
-          x: [0, 0, 32, -24, 0][i],
+          x: [0, 0, 32, -24, 0, 0][i],
           scale: i === 4 ? 0.89 : 1,
         },
         { opacity: 1, y: 0, x: 0, scale: 1, duration: 0.45, overwrite: true },
@@ -279,6 +331,27 @@ function App({ online: session }: { online?: RoomUI }) {
     const skip = new Set(
       data.avoid ? [...data.history, ...data.seen].map((m) => m.id) : [],
     );
+    if (mode === 5) {
+      msg("");
+      if (customFilms.length < 2) {
+        spin(false);
+        open("Personalizada");
+        return;
+      }
+      if (session) {
+        await session.draw(5, [], data.avoid);
+        spin(false);
+        return;
+      }
+      const pool = customFilms.filter((m) => !skip.has(m.id));
+      if (!pool.length) {
+        msg("Todos já saíram. Adicione filmes ou desative Evitar repetidos.");
+        spin(false);
+        return;
+      }
+      await animate(pick(pool), pool, 5, false, true);
+      return;
+    }
     let group =
       mode === 3
         ? await russianPool(filters, skip, data.preferTrash)
@@ -384,7 +457,11 @@ function App({ online: session }: { online?: RoomUI }) {
     setBad(room.mode === 1);
     setPlayingRound(true);
     msg("Preparando a sessão…");
-    const local = catalog.find((m) => m.id === id);
+    const snapshot = Object.values(room.drawn_list ?? {}).map(asMovie);
+    const local =
+      room.mode === 5
+        ? snapshot.find((m) => m.id === id)
+        : catalog.find((m) => m.id === id);
     Promise.resolve(local ?? detail(id)).then((choice) => {
       if (cancelled) return;
       if (!choice) {
@@ -393,7 +470,8 @@ function App({ online: session }: { online?: RoomUI }) {
         return;
       }
       const suffering =
-        room.mode === 1 || room.mode === 4 || choice.score <= 4.5;
+        room.mode !== 5 &&
+        (room.mode === 1 || room.mode === 4 || choice.score <= 4.5);
       const covers = catalog.filter((m) =>
         room.mode === 4
           ? m.country.includes("India")
@@ -401,10 +479,10 @@ function App({ online: session }: { online?: RoomUI }) {
       );
       void animate(
         choice,
-        covers.length >= 7 ? covers : catalog,
+        room.mode === 5 ? snapshot : covers.length >= 7 ? covers : catalog,
         room.mode,
         suffering,
-        false,
+        room.mode === 5,
         room,
       );
     });
@@ -430,11 +508,13 @@ function App({ online: session }: { online?: RoomUI }) {
       ? roundRandom(choice.id + round.round_no * 7919)
       : Math.random;
     const details = online ? detail(choice.id) : Promise.resolve(choice);
-    const slots = reel(list, choice, random);
+    const slots =
+      mode === 5 ? listReel(list, choice, random) : reel(list, choice, random);
     const { reverse, start, end, phases } = spinPlan(slots.length, random);
+    const seedStrip = mode === 5 ? preview(list) : strip;
     const sequence = reverse
-      ? [...slots.reverse(), ...strip]
-      : [...strip, ...slots];
+      ? [...slots.reverse(), ...seedStrip]
+      : [...seedStrip, ...slots];
     const finalFrame = sequence.slice(end, end + 7);
     const el = rail.current!;
     const progress = { steps: start };
@@ -443,6 +523,7 @@ function App({ online: session }: { online?: RoomUI }) {
     function renderStep() {
       const step = Math.round(progress.steps);
       el.style.setProperty("--step", String(progress.steps));
+      illuminate(el, step + 3);
       if (
         step !== previous &&
         prefs.current.vibration &&
@@ -471,11 +552,13 @@ function App({ online: session }: { online?: RoomUI }) {
         msg(
           casino
             ? pick(lines)
-            : mode >= 2
-              ? "Cinema ou sofrimento?"
-              : suffering
-                ? pick(jokes)
-                : "A sorte está lançada…",
+            : mode === 5
+              ? "Entre as indicações…"
+              : mode >= 2
+                ? "Cinema ou sofrimento?"
+                : suffering
+                  ? pick(jokes)
+                  : "A sorte está lançada…",
         );
       });
       renderStep();
@@ -504,10 +587,11 @@ function App({ online: session }: { online?: RoomUI }) {
     const winner =
       full &&
       full.id === choice.id &&
-      eligible(full, suffering, {
-        level: activeFilters.level,
-        casino: activeFilters.casino,
-      })
+      (mode === 5 ||
+        eligible(full, suffering, {
+          level: activeFilters.level,
+          casino: activeFilters.casino,
+        }))
         ? { ...full, plot: full.plot || choice.plot }
         : { ...choice };
     if (casino) {
@@ -527,7 +611,7 @@ function App({ online: session }: { online?: RoomUI }) {
       if (round) localStorage.lastCineRound = round.id + ":" + round.round_no;
       patch({ history: [winner, ...prefs.current.history].slice(0, 1000) });
     }
-    msg(round || online ? "" : "Catálogo local · TMDB");
+    msg(round || online || mode === 5 ? "" : "Catálogo local · TMDB");
     result(winner, fresh);
     if (round) setPlayingRound(false);
     else spin(false);
@@ -729,17 +813,24 @@ function App({ online: session }: { online?: RoomUI }) {
           <span>Cinema</span> <em>ou</em> <b>Sofrimento</b>
         </h1>
         <div className="tabs">
-          {[Popcorn, Skull, Shuffle, Dice6, Sparkles].map((Icon, i) => (
-            <button
-              key={i}
-              aria-pressed={i === mode}
-              disabled={busy || guest}
-              onClick={() => change(i)}
-            >
-              <Icon />
-              {modes[i]}
-            </button>
-          ))}
+          {[Popcorn, Skull, Shuffle, Dice6, Sparkles, ListPlus].map(
+            (Icon, i) => (
+              <button
+                key={i}
+                aria-pressed={i === mode}
+                disabled={busy || (guest && i !== 5)}
+                onClick={() => {
+                  if (i === 5) {
+                    if (!guest) change(i);
+                    open("Personalizada");
+                  } else change(i);
+                }}
+              >
+                <Icon />
+                {modes[i]}
+              </button>
+            ),
+          )}
         </div>
         {casino && (
           <div className="odds">Índia · até 6,5 no TMDB · ação em destaque</div>
@@ -751,8 +842,25 @@ function App({ online: session }: { online?: RoomUI }) {
         )}
       </section>
       <div className="stage">
+        <div className="ambient" aria-hidden="true" />
+        {mode === 5 && !strip.length && (
+          <button className="add-first" onClick={() => open("Personalizada")}>
+            <ListPlus />
+            Indicar filmes
+          </button>
+        )}
         <div className="reel-window">
-          <div ref={rail} className="rail">
+          <div
+            ref={rail}
+            className="rail"
+            onLoad={(e) => {
+              if (
+                !busy &&
+                rail.current?.children[3]?.contains(e.target as Node)
+              )
+                illuminate(rail.current!, 3, true);
+            }}
+          >
             {strip.map((film, i) => (
               <div
                 className="poster"
@@ -813,10 +921,17 @@ function App({ online: session }: { online?: RoomUI }) {
         )}
         {!guest && (
           <div className="options">
-            <button disabled={busy} onClick={() => open("Filtros")}>
-              <SlidersHorizontal />
-              Filtros {count || ""}
-            </button>
+            {mode === 5 ? (
+              <button disabled={busy} onClick={() => open("Personalizada")}>
+                <ListPlus />
+                Lista ({suggestions.length})
+              </button>
+            ) : (
+              <button disabled={busy} onClick={() => open("Filtros")}>
+                <SlidersHorizontal />
+                Filtros {count || ""}
+              </button>
+            )}
             <button
               role="switch"
               aria-checked={data.avoid}
@@ -914,6 +1029,14 @@ function App({ online: session }: { online?: RoomUI }) {
           </h2>
           {panel === "Quem gira?" && session && (
             <Turn session={session} turn={turn} close={() => open("")} />
+          )}
+          {panel === "Personalizada" && (
+            <Custom
+              items={suggestions}
+              session={session}
+              edit={editList}
+              close={() => open("")}
+            />
           )}
           {panel === "Jogar" && (
             <div className="play-menu">
@@ -1254,7 +1377,8 @@ function App({ online: session }: { online?: RoomUI }) {
                 <div>
                   <h3>
                     <Star size={16} fill="currentColor" />{" "}
-                    {m.score.toLocaleString("pt-BR")} · TMDB
+                    {m.score ? m.score.toLocaleString("pt-BR") : "Sem nota"} ·
+                    TMDB
                   </h3>
                   <p>
                     {[
@@ -1265,7 +1389,7 @@ function App({ online: session }: { online?: RoomUI }) {
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  {!m.casino && m.score <= 4.5 && (
+                  {!m.casino && m.score > 0 && m.score <= 4.5 && (
                     <h3>
                       {level(m.score)} ·{" "}
                       {m.score < 2

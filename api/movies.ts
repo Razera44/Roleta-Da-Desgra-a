@@ -18,7 +18,16 @@ export default async function handler(
     bad = casino || q.get("bad") === "1";
   const p = new URLSearchParams({ language: "pt-BR" });
   let path = "discover/movie";
-  if (id && /^\d{1,9}$/.test(id)) {
+  if (q.has("search")) {
+    const term = q.get("search")!.trim();
+    if (!term || term.length > 80) {
+      res.writeHead(400).end();
+      return;
+    }
+    path = "search/movie";
+    p.set("query", term);
+    p.set("include_adult", "false");
+  } else if (id && /^\d{1,9}$/.test(id)) {
     path = "movie/" + id;
     p.set("append_to_response", "videos,watch/providers");
   } else {

@@ -148,6 +148,10 @@ async function request(params: Filters) {
   if (!response.ok || response.status === 204) throw Error();
   return response.json();
 }
+export async function searchFilms(search: string) {
+  const data = await request({ search });
+  return (data.results as any[]).filter((x) => x.title && !x.adult).map(parse);
+}
 function parse(x: any): Movie {
   const br = x["watch/providers"]?.results?.BR;
   return {
@@ -394,4 +398,20 @@ export async function russianPool(
     ...round,
     online: round.choice.score <= 4.5 ? bad.online : good.online,
   };
+}
+
+// Short lists cycle through every entry instead of repeating one poster until the end.
+export function listReel(list: Movie[], winner: Movie, random = Math.random) {
+  const cycle = [
+    winner,
+    ...shuffle(
+      list.filter((m) => m.id !== winner.id),
+      random,
+    ),
+  ];
+  const size = 24 + Math.floor(random() * 12);
+  return Array.from(
+    { length: size },
+    (_, i) => cycle[(i + 4 + size * cycle.length - size) % cycle.length],
+  );
 }
