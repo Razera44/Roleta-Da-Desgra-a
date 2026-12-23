@@ -3,7 +3,7 @@ import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
 import { roundRandom } from "./movies";
 import { lazy, Suspense } from "react";
-import { Radio, Settings, Vibrate } from "lucide-react";
+import { Radio, Settings, Vibrate, Hourglass } from "lucide-react";
 import { CastPicker } from "./CastPicker";
 import { activeIds, nameOf } from "./cast";
 import { lines, casinoTier, spectacle } from "./casino";
@@ -732,48 +732,51 @@ function App({ online: session }: { online?: RoomUI }) {
         </div>
         <div className="focus"></div>
       </div>
-      <div className="controls">
-        <button
-          disabled={
-            busy ||
-            session?.busy ||
-            (pickTurn ? !turn.canPick : guest || (!!room && !turn.canRoll))
-          }
-          className="spin"
-          onClick={pickTurn ? session.pick : draw}
-        >
-          <Dices />
-          {busy
-            ? "Sorteando…"
-            : pickTurn
-              ? "Sortear quem gira"
-              : guest
-                ? "Aguardando sorteio"
-                : "Sortear filme"}
-        </button>
-        {turn.enabled && room?.spinner && !turn.picking && (
-          <button className="turn-name" onClick={() => open("Quem gira?")}>
-            {turn.mine
-              ? "Sua vez de girar"
-              : "Vez de " + room.players[room.spinner]}
-            {session?.host && turn.canPass ? " · Passar vez" : ""}
-          </button>
-        )}
-        {guest ? (
-          <div className="options">
-            {turn.enabled ? (
+      <div className={room && !busy ? "controls round-panel" : "controls"}>
+        {guest && !pickTurn && room && !busy ? (
+          <div className="round-wait" role="status">
+            <Hourglass aria-hidden="true" />
+            <div>
+              <strong>
+                {turn.picking
+                  ? "Sorteando a vez…"
+                  : room.spinner
+                    ? "Aguardando o giro"
+                    : "Aguardando sorteio"}
+              </strong>
               <span>
-                {turn.waiting
-                  ? "O anfitrião sorteia a vez"
-                  : turn.picking
-                    ? "Sorteando…"
-                    : "Aguardando o giro"}
+                {turn.picking ? (
+                  "Quem vai girar?"
+                ) : room.spinner ? (
+                  <>
+                    É a vez de{" "}
+                    <b translate="no">{room.players[room.spinner]}</b>
+                  </>
+                ) : (
+                  "O anfitrião vai sortear quem gira."
+                )}
               </span>
-            ) : (
-              <>Sorteio por {room?.players[room.host]}</>
-            )}
+            </div>
           </div>
         ) : (
+          <button
+            disabled={
+              busy ||
+              session?.busy ||
+              (pickTurn ? !turn.canPick : guest || (!!room && !turn.canRoll))
+            }
+            className="spin"
+            onClick={pickTurn ? session.pick : draw}
+          >
+            <Dices />
+            {busy
+              ? "Sorteando…"
+              : pickTurn
+                ? "Sortear quem gira"
+                : "Sortear filme"}
+          </button>
+        )}
+        {!guest && (
           <div className="options">
             <button disabled={busy} onClick={() => open("Filtros")}>
               <SlidersHorizontal />
@@ -790,18 +793,20 @@ function App({ online: session }: { online?: RoomUI }) {
             </button>
           </div>
         )}
-        <p role="status">
-          {message ||
-            session?.error ||
-            (session
-              ? (session.live ? "Ao vivo" : "Sincronizando…") +
-                " · " +
-                Object.keys(session.room.players).length +
-                "/12"
-              : "")}
-        </p>
-        {room && !busy && (turn.enabled || room.movie_id) && (
+        <p role="status">{session?.error || message}</p>
+        {session && room && !busy && (
           <div className="round-links">
+            <button
+              className="room-signal"
+              data-live={session.live}
+              onClick={() => open("Sala")}
+              title="Sala e convite"
+            >
+              <i aria-hidden="true" />
+              {session.live
+                ? "Ao vivo · " + Object.keys(room.players).length + "/12"
+                : "Conectando…"}
+            </button>
             {room.movie_id && !room.spinner && (
               <button
                 onClick={() =>
@@ -813,19 +818,33 @@ function App({ online: session }: { online?: RoomUI }) {
                 <Film /> Votação
               </button>
             )}
-            {turn.enabled && !room.spinner && (
+            {!turn.enabled && !room.movie_id && (
+              <button onClick={() => open("Sala")}>
+                <Users /> Convidar
+              </button>
+            )}
+            {turn.enabled && (
               <button onClick={() => open("Quem gira?")}>
-                <Dices /> Quem gira?
+                <Dices />{" "}
+                {room.spinner && !turn.picking
+                  ? session.host && turn.canPass
+                    ? "Passar vez"
+                    : turn.mine
+                      ? "Sua vez de girar"
+                      : "Quem gira?"
+                  : "Quem gira?"}
               </button>
             )}
           </div>
         )}
       </div>
-      <footer inert={busy}>
-        <button onClick={() => open("Créditos")}>
-          <Film /> Créditos
-        </button>
-      </footer>
+      {!room && (
+        <footer inert={busy}>
+          <button onClick={() => open("Créditos")}>
+            <Film /> Créditos
+          </button>
+        </footer>
+      )}
       <dialog
         data-premiere={panel === "Filme" && reveal}
         ref={dialog}
