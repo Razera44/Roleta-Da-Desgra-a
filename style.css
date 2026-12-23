@@ -1226,12 +1226,75 @@ footer,
 .eyebrow {
   transition: opacity 0.35s ease;
 }
-main[data-spinning="true"] :is(header, footer, .options, .tabs, .odds) {
-  opacity: 0;
-  pointer-events: none;
+/* Durante o giro, os controles ocultos não reservam espaço. */
+main[data-spinning="true"] {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  min-height: 100dvh;
+  padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+  --pitch: min(46vw, 30dvh, 268px);
 }
-main[data-spinning="true"] :is(.hero h1, .eyebrow) {
-  opacity: 0.35;
+main[data-spinning="true"] :is(header, footer, .options, .tabs, .odds, .turn-name, .eyebrow) {
+  display: none;
+}
+main[data-spinning="true"] .hero {
+  margin: 0 auto;
+  align-self: center;
+}
+main[data-spinning="true"] .hero h1 {
+  margin: 0;
+  font-size: min(11vw, 8dvh, 82px);
+  opacity: 0.8;
+}
+main[data-spinning="true"] .stage {
+  margin: clamp(40px, 7dvh, 76px) 0 clamp(38px, 6dvh, 62px);
+  flex: none;
+}
+main[data-spinning="true"] .controls {
+  align-self: center;
+  width: min(94%, 640px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.3dvh, 14px);
+  position: relative;
+  z-index: 2;
+}
+main[data-spinning="true"] .spin {
+  width: auto;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  color: var(--gold);
+  font-size: clamp(20px, 3dvh, 30px);
+  gap: 9px;
+  padding: 0;
+  line-height: 1.1;
+}
+main[data-spinning="true"] .spin svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+main[data-spinning="true"] .controls p {
+  margin: 0;
+  height: auto;
+  min-height: 2.7em;
+  font-size: clamp(16px, 2.3dvh, 22px);
+  font-weight: 600;
+  color: #fff6e6;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 480px) {
+  main[data-spinning="true"] .hero {
+    display: none;
+  }
+  main[data-spinning="true"] {
+    --pitch: min(42vw, 28dvh);
+  }
 }
 main[data-spinning="true"] .focus {
   box-shadow:
