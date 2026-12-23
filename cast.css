@@ -311,7 +311,9 @@
   color: var(--gold);
 }
 .turn-name {
-  max-width: 90vw;
+  display: flex;
+  margin: 4px auto 0;
+  max-width: min(100%, 90vw);
   font-weight: 750;
   padding: 3px 9px;
 }
