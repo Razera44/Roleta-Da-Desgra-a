@@ -609,6 +609,7 @@ function App({ online: session }: { online?: RoomUI }) {
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
     <main
+      data-local={!session}
       data-mode={mode}
       data-spinning={busy}
       className={casino ? "masala" : bad ? "bad" : mode >= 2 ? "surprise" : ""}
