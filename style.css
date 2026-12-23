@@ -1404,7 +1404,7 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
 @media (max-width: 768px), (max-width: 1000px) and (max-height: 540px) {
   main[data-spinning="false"] {
     padding-top: env(safe-area-inset-top);
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
   }
   header {
     display: contents;
@@ -1452,8 +1452,9 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
     width: 21px;
     height: 21px;
   }
-  footer {
-    margin-bottom: 4px;
+  footer,
+  .controls p:empty {
+    display: none;
   }
 }
 @media (max-width: 768px) and (max-height: 720px) and (orientation: portrait) {
