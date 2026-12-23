@@ -1,3 +1,4 @@
+import { calibrate, roomNow } from "./roomClock";
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { QRCodeSVG } from "qrcode.react";
@@ -146,6 +147,12 @@ export default function Online({
     return data;
   }
   async function resume(id: string, uid: string) {
+    const clock = calibrate(async () => {
+      const result = await db!
+        .rpc("cine_clock")
+        .abortSignal(AbortSignal.timeout(1500));
+      return result.data;
+    });
     const { data, error } = await db!
       .from("cine_rooms")
       .select()
@@ -163,6 +170,7 @@ export default function Online({
       (await db!.auth.getSession()).data.session?.user.id !== uid
     )
       throw Error("Sua sessão mudou. Reabra o convite neste navegador.");
+    await clock;
     name(data.players[uid]);
     history.replaceState(null, "", link(data.code));
     setRoom(data);
@@ -288,7 +296,7 @@ export default function Online({
     if (!room) return;
     const timer = setTimeout(
       () => location.reload(),
-      Math.max(30000, Date.parse(room.expires_at) - Date.now() + 1500),
+      Math.max(30000, Date.parse(room.expires_at) - roomNow() + 1500),
     );
     return () => clearTimeout(timer);
   }, [room?.expires_at]);

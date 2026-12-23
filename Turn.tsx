@@ -1,25 +1,26 @@
+import { roomNow, pickDuration, startDelay } from "./roomClock";
 import { nameSlots } from "./cast";
 import { Crown, Dices } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import type { RoomUI } from "./Online";
 
 export function useTurn(session?: RoomUI) {
   const room = session?.room;
   const picked = room?.picked_at;
-  const [now, set] = useState(Date.now);
+  const [now, set] = useState(roomNow);
   useEffect(() => {
     if (!room) return;
     const timers = [
-      [picked, 3100],
+      [picked, pickDuration],
       [picked, 90500],
       [room.drawn_at, 7100],
       [room.drawn_at, 10100],
     ].map(([date, ms]) => {
-      const delta = Date.parse(String(date)) + Number(ms) - Date.now();
-      if (delta > 0) return setTimeout(() => set(Date.now()), delta + 50);
+      const delta = Date.parse(String(date)) + Number(ms) - roomNow();
+      if (delta > 0) return setTimeout(() => set(roomNow()), delta + 50);
     });
-    set(Date.now());
-    const refresh = () => set(Date.now());
+    set(roomNow());
+    const refresh = () => set(roomNow());
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("pageshow", refresh);
     return () => {
@@ -34,7 +35,7 @@ export function useTurn(session?: RoomUI) {
   const sinceMovie = room?.drawn_at
     ? now - Date.parse(room.drawn_at)
     : Infinity;
-  const picking = enabled && !!room.spinner && elapsed < 3100;
+  const picking = enabled && !!room.spinner && elapsed < pickDuration;
   const mine = enabled && room.spinner === session?.user;
   const waiting = enabled && !room.spinner;
   return {
@@ -62,6 +63,11 @@ export function Turn({
   const winner = room.spinner;
   const pool = ids.filter((id) => !room.played?.includes(id));
   const names = pool.length ? pool : ids;
+  const delay = useMemo(
+    () =>
+      room.picked_at ? Date.parse(room.picked_at) + startDelay - roomNow() : 0,
+    [room.picked_at],
+  );
   const steps = 27;
   const slots = winner ? nameSlots(ids, winner, steps) : [];
   return (
@@ -87,8 +93,7 @@ export function Turn({
               aria-hidden
               style={{
                 ...{ "--turn-end": -steps * 60 + "px" },
-                animationDelay:
-                  Math.min(0, Date.parse(room.picked_at!) - Date.now()) + "ms",
+                animationDelay: delay + "ms",
               }}
             >
               {slots.map((id, i) => (

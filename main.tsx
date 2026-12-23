@@ -1,3 +1,4 @@
+import { roomNow, pickDuration, startDelay } from "./roomClock";
 import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
 import { roundRandom } from "./movies";
@@ -318,7 +319,7 @@ function App({ online: session }: { online?: RoomUI }) {
     if (
       turn.enabled &&
       room?.picked_at &&
-      Date.now() - Date.parse(room.picked_at) < 3100
+      roomNow() - Date.parse(room.picked_at) < pickDuration
     )
       open("Quem gira?");
     else if (!turn.enabled && panel === "Quem gira?") open("");
@@ -326,6 +327,7 @@ function App({ online: session }: { online?: RoomUI }) {
   const pickTurn = turn.waiting && session?.host;
 
   const [lastRound, remember] = useState<Movie>();
+  const frame = useRef(0);
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
     if (!room) return;
@@ -383,6 +385,7 @@ function App({ online: session }: { online?: RoomUI }) {
     });
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame.current);
       running.current?.kill();
     };
   }, [room?.id, room?.round_no, room?.movie_id, room?.spinner]);
@@ -395,9 +398,8 @@ function App({ online: session }: { online?: RoomUI }) {
     round?: RoomUI["room"],
   ) {
     const casino = mode === 4;
-    const elapsed = round
-      ? Math.max(0, (Date.now() - Date.parse(round.drawn_at)) / 1000)
-      : 0;
+    const startTime = round ? Date.parse(round.drawn_at) + startDelay : 0;
+    const elapsed = round ? (roomNow() - startTime) / 1000 : 0;
     const fresh = !round || elapsed < 6;
     const random = round
       ? roundRandom(choice.id + round.round_no * 7919)
@@ -455,7 +457,18 @@ function App({ online: session }: { online?: RoomUI }) {
       const timeline = gsap.timeline({ paused: true, onUpdate: renderStep });
       for (const phase of phases) timeline.to(progress, phase);
       running.current = timeline;
-      await timeline.play(Math.min(elapsed, timeline.duration() - 0.01));
+      if (round) {
+        // Skip missed frames instead of extending the spin on slower devices.
+        await new Promise<void>((done) => {
+          const tick = () => {
+            const seconds = Math.max(0, (roomNow() - startTime) / 1000);
+            timeline.time(Math.min(seconds, timeline.duration()), false);
+            if (seconds >= timeline.duration()) done();
+            else frame.current = requestAnimationFrame(tick);
+          };
+          tick();
+        });
+      } else await timeline.play();
     }
     flushSync(() => {
       setStrip(finalFrame);

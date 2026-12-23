@@ -291,3 +291,12 @@ test("O último nome centralizado coincide com o vencedor em salas de 2 a 12", (
     }
   }
 });
+
+import { calibrate, roomNow } from "./roomClock.ts";
+test("Relógio da sala usa a amostra de menor latência e corrige o desvio", async (t) => {
+  const times = [1450, 1470, 1470, 1670, 1700];
+  t.mock.method(Date, "now", () => times.shift());
+  const server = [1010, 1190];
+  await calibrate(async () => server.shift());
+  assert.equal(roomNow(), 1250);
+});
