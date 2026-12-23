@@ -134,7 +134,25 @@ const collections = {
   seen: "Assistidos",
 };
 function App({ online: session }: { online?: RoomUI }) {
-  const [data, save] = useState(load),
+  const groupKey =
+    session && "cineGroup:" + session.user + ":" + session.room.id;
+  const [data, save] = useState(() => {
+      const base = load();
+      if (!groupKey) return base;
+      let group;
+      try {
+        group = JSON.parse(sessionStorage.getItem(groupKey) || "null");
+      } catch {}
+      return {
+        ...base,
+        names: group?.names ?? [],
+        inactive: [],
+        director: null,
+        sessions: group?.sessions ?? {},
+        ratings: group?.ratings ?? {},
+        ids: group?.ids ?? [],
+      } as typeof defaults & { ids?: string[] };
+    }),
     [mode, setMode] = useState(0),
     [bad, setBad] = useState(false),
     [drawing, spin] = useState(false),
@@ -148,6 +166,17 @@ function App({ online: session }: { online?: RoomUI }) {
   const rail = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const [reveal, setReveal] = useState(false);
+  useEffect(() => {
+    if (!session) return;
+    const players = session.room.players;
+    save((prev) => {
+      const old = (prev as typeof defaults & { ids?: string[] }).ids ?? [];
+      const ids = Array.from(new Set([...old, ...Object.keys(players)]));
+      const names = ids.map((id, i) => players[id] ?? prev.names[i]);
+      const inactive = ids.flatMap((id, i) => (players[id] ? [] : [i]));
+      return { ...prev, ids, names, inactive };
+    });
+  }, [JSON.stringify(session?.room.players)]);
   const prefs = useRef(data);
   prefs.current = data;
 
@@ -169,7 +198,15 @@ function App({ online: session }: { online?: RoomUI }) {
     try {
       if (summary.unlocked.length > data.unlocked.length)
         patch({ unlocked: summary.unlocked });
-      localStorage.duo = JSON.stringify(data);
+      if (groupKey) {
+        const { names, inactive, director, sessions, ratings, ids, ...shared } =
+          data as typeof defaults & { ids?: string[] };
+        sessionStorage.setItem(
+          groupKey,
+          JSON.stringify({ names, sessions, ratings, ids }),
+        );
+        localStorage.duo = JSON.stringify({ ...load(), ...shared });
+      } else localStorage.duo = JSON.stringify(data);
     } catch {
       msg("Armazenamento local indisponível.");
     }
@@ -291,7 +328,13 @@ function App({ online: session }: { online?: RoomUI }) {
   const [lastRound, remember] = useState<Movie>();
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
-    if (!room || room.spinner) return;
+    if (!room) return;
+    if (room.spinner) {
+      setPlayingRound(false);
+      setReveal(false);
+      rail.current?.style.removeProperty("--step");
+      return;
+    }
     if (!room.movie_id) {
       if (room.round_no > 0) {
         rail.current?.style.removeProperty("--step");
@@ -342,7 +385,7 @@ function App({ online: session }: { online?: RoomUI }) {
       cancelled = true;
       running.current?.kill();
     };
-  }, [room?.id, room?.round_no, room?.movie_id]);
+  }, [room?.id, room?.round_no, room?.movie_id, room?.spinner]);
   async function animate(
     choice: Movie,
     list: Movie[],
@@ -712,7 +755,7 @@ function App({ online: session }: { online?: RoomUI }) {
         <button onClick={() => open(room ? "Sala" : "Quem escolhe?")}>
           <Users /> {room ? "Sala e convite" : "Quem escolhe?"}
         </button>
-        {room?.movie_id ? (
+        {room?.movie_id && !room.spinner ? (
           <button
             onClick={() =>
               lastRound?.id === room.movie_id
@@ -1041,7 +1084,7 @@ function App({ online: session }: { online?: RoomUI }) {
                     : "Vocês escaparam!"}
                 </p>
               )}
-              {room?.movie_id === m.id && session?.ballot}
+              {room?.movie_id === m.id && !room.spinner && session?.ballot}
               <div className="info">
                 <Poster m={m} />
                 <div>

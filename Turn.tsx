@@ -18,7 +18,14 @@ export function useTurn(session?: RoomUI) {
       if (delta > 0) return setTimeout(() => set(Date.now()), delta + 50);
     });
     set(Date.now());
-    return () => timers.forEach((t) => clearTimeout(t));
+    const refresh = () => set(Date.now());
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
   }, [picked, room?.drawn_at]);
   const enabled =
     !!room && "spinner" in room && Object.keys(room.players).length > 1;
@@ -87,14 +94,14 @@ export function Turn({
             >
               {slots.map((id, i) => (
                 <div key={i}>
-                  <b>{room.players[id]}</b>
+                  <b translate="no">{room.players[id]}</b>
                 </div>
               ))}
             </div>
           ) : winner ? (
             <div key="winner" className="director" role="status">
               <Crown />
-              <b>{room.players[winner]}</b>
+              <b translate="no">{room.players[winner]}</b>
             </div>
           ) : (
             <div className="cast-count">

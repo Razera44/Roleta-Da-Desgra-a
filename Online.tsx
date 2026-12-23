@@ -23,6 +23,7 @@ import { catalog } from "./movies";
 import "./online.css";
 
 type Room = {
+  revision: number;
   id: string;
   code: string;
   host: string;
@@ -65,7 +66,7 @@ export default function Online({
 }: {
   Game: ComponentType<{ online: RoomUI }>;
 }) {
-  const [nick, name] = useState(localStorage.cineNick || ""),
+  const [nick, name] = useState(""),
     [code, enter] = useState(invite),
     [room, setRoom] = useState<Room>(),
     [user, identify] = useState("");
@@ -74,7 +75,7 @@ export default function Online({
     [live, connect] = useState(false);
   const [joining, setJoining] = useState(!!invite);
   const [activeRooms, listRooms] = useState<
-    Pick<Room, "host" | "code" | "id">[]
+    Pick<Room, "host" | "code" | "id" | "players">[]
   >([]);
   const owned = activeRooms.find((r) => r.host === user);
   const lock = useRef(false);
@@ -93,6 +94,35 @@ export default function Online({
       wait(false);
     }
   }
+  function updateRoom(next: Room) {
+    setRoom((prev) =>
+      prev &&
+      prev.id === next.id &&
+      next.revision > prev.revision &&
+      next.players[user]
+        ? next
+        : prev,
+    );
+  }
+  useEffect(() => {
+    if (!db || !user) return;
+    const {
+      data: { subscription },
+    } = db.auth.onAuthStateChange((_event, current) => {
+      if (current?.user.id !== user) {
+        setRoom(undefined);
+        identify("");
+        listRooms([]);
+        name("");
+        location.reload();
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [user]);
+  useEffect(() => {
+    if (user && room?.players[user])
+      localStorage.setItem("cineNick:" + user, room.players[user]);
+  }, [user, room?.players[user]]);
   async function findRooms() {
     const {
       data: { session },
@@ -102,10 +132,14 @@ export default function Online({
       return;
     }
     identify(session.user.id);
+    name(
+      (current) =>
+        current || localStorage.getItem("cineNick:" + session.user.id) || "",
+    );
     // A política cine_members só retorna salas ativas desta sessão.
     const { data, error } = await db!
       .from("cine_rooms")
-      .select("id,code,host")
+      .select("id,code,host,players")
       .order("expires_at", { ascending: false });
     if (error) throw error;
     listRooms(data);
@@ -124,19 +158,27 @@ export default function Online({
         "Essa sala expirou ou você saiu dela. Use um convite válido ou crie outra.",
       );
     }
-    localStorage.cineRoom = data.id;
-    localStorage.cineCode = data.code;
-    localStorage.cineNick = data.players[uid];
+    if (
+      !data.players[uid] ||
+      (await db!.auth.getSession()).data.session?.user.id !== uid
+    )
+      throw Error("Sua sessão mudou. Reabra o convite neste navegador.");
+    name(data.players[uid]);
     history.replaceState(null, "", link(data.code));
     setRoom(data);
   }
   async function join(create: boolean) {
-    let session = (await db!.auth.getSession()).data.session;
-    if (!session) {
+    const authenticate = async () => {
+      const current = await db!.auth.getSession();
+      if (current.error) throw current.error;
+      if (current.data.session) return current.data.session;
       const auth = await db!.auth.signInAnonymously();
       if (auth.error) throw auth.error;
-      session = auth.data.session;
-    }
+      return auth.data.session;
+    };
+    const session = await (navigator.locks
+      ? navigator.locks.request("cine-signin", authenticate)
+      : authenticate());
     if (!session)
       throw Error("Não foi possível entrar. Confira o acesso anônimo.");
     identify(session.user.id);
@@ -170,7 +212,14 @@ export default function Online({
       version = 0,
       connected = false;
     const sync = async () => {
+      if (document.hidden) return;
       const token = ++version;
+      const current = await client.auth.getSession();
+      if (!active || token !== version) return;
+      if (!current.error && current.data.session?.user.id !== user) {
+        location.reload();
+        return;
+      }
       const { data, error } = await client
         .from("cine_rooms")
         .select()
@@ -182,21 +231,19 @@ export default function Online({
         connect(false);
         return;
       }
-      if (!data) {
-        delete localStorage.cineRoom;
-        delete localStorage.cineCode;
+      if (!data?.players[user]) {
         setRoom(undefined);
         listRooms([]);
         enter("");
         setJoining(false);
         history.replaceState(null, "", "/?online");
-        warn("A sala expirou.");
+        warn("A sala expirou ou você saiu dela.");
         void run(async () => {
           await findRooms();
         });
         return;
       }
-      setRoom(data);
+      updateRoom(data);
     };
     const channel = client
       .channel("cine-" + id)
@@ -211,7 +258,7 @@ export default function Online({
         (event) => {
           if (active) {
             version++;
-            setRoom(event.new as Room);
+            updateRoom(event.new as Room);
           }
         },
       )
@@ -221,17 +268,22 @@ export default function Online({
         connect(connected);
         if (connected) void sync();
       });
+    let ticks = 0;
     const timer = setInterval(() => {
-      if (!connected && !document.hidden) void sync();
+      if (!connected || ++ticks % 12 === 0) void sync();
     }, 5000);
     window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    document.addEventListener("visibilitychange", sync);
     return () => {
       active = false;
       clearInterval(timer);
       window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
+      document.removeEventListener("visibilitychange", sync);
       void client.removeChannel(channel);
     };
-  }, [id]);
+  }, [id, user]);
   useEffect(() => {
     if (!room) return;
     const timer = setTimeout(
@@ -241,6 +293,8 @@ export default function Online({
     return () => clearTimeout(timer);
   }, [room?.expires_at]);
   async function rpc(fn: string, args: object = {}) {
+    if ((await db!.auth.getSession()).data.session?.user.id !== user)
+      throw Error("Sessão alterada. Reabra a sala.");
     const { error } = await db!.rpc(fn, { room_id: id, ...args });
     if (error) throw error;
     if (fn === "cine_leave") {
@@ -250,16 +304,7 @@ export default function Online({
       return;
     }
     const result = await db!.from("cine_rooms").select().eq("id", id).single();
-    if (result.data)
-      setRoom((prev) =>
-        prev &&
-        (prev.round_no > result.data.round_no ||
-          (prev.round_no === result.data.round_no &&
-            prev.movie_id === null &&
-            result.data.movie_id !== null))
-          ? prev
-          : result.data,
-      );
+    if (result.data) updateRoom(result.data);
   }
   const votes = room
       ? Object.keys(room.players)
@@ -280,6 +325,7 @@ export default function Online({
         busy={busy}
         error={error}
         credits={credits}
+        rename={(nickname) => run(() => rpc("cine_rename", { nickname }))}
         leave={() => run(() => rpc("cine_leave"))}
       />
     );
@@ -486,7 +532,7 @@ export default function Online({
                   onClick={() => run(() => resume(r.id, user))}
                 >
                   {r.host === user ? <Crown /> : <Users />}Voltar à sala{" "}
-                  {r.code}
+                  {r.code} · {r.players[user]}
                 </button>
               ))}
               <div className="entry-note">
@@ -508,10 +554,14 @@ function Lobby({
   error,
   credits,
   leave,
+  rename,
 }: Pick<RoomUI, "room" | "user" | "live" | "busy" | "error"> & {
   credits: () => void;
+  rename: (nickname: string) => void;
   leave: () => void;
 }) {
+  const [draft, edit] = useState<string>();
+  useEffect(() => edit(undefined), [room.players[user]]);
   const [qr, toggle] = useState(false);
   const [copied, setCopied] = useState("");
   const people = Object.entries(room.players).sort(
@@ -587,6 +637,44 @@ function Lobby({
           </p>
         )}
       </div>
+      {draft === undefined ? (
+        <div className="my-name">
+          <span>
+            Você é <strong translate="no">{room.players[user]}</strong>
+          </span>
+          <button onClick={() => edit(room.players[user])}>
+            Editar apelido
+          </button>
+        </div>
+      ) : (
+        <form
+          className="my-name"
+          onSubmit={(e) => {
+            e.preventDefault();
+            rename(draft.trim());
+          }}
+        >
+          <input
+            aria-label="Novo apelido"
+            autoFocus
+            maxLength={22}
+            value={draft}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <button
+            disabled={
+              busy ||
+              !draft.trim() ||
+              draft.trim().replace(/\s+/g, " ") === room.players[user]
+            }
+          >
+            Salvar
+          </button>
+          <button type="button" onClick={() => edit(undefined)}>
+            Cancelar
+          </button>
+        </form>
+      )}
       <div className="room-roster">
         <h3>
           <Users /> Participantes <small>{people.length}/12</small>
@@ -600,7 +688,7 @@ function Lobby({
               {Array.from(n)[0].toUpperCase()}
             </span>
             <div>
-              <strong>{n}</strong>
+              <strong translate="no">{n}</strong>
               {uid === user && <small> (você)</small>}
             </div>
             {uid === room.host && (

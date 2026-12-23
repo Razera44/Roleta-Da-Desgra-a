@@ -409,3 +409,25 @@ main.entry {
     font-size: 14px;
   }
 }
+.my-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.my-name strong,
+.my-name button {
+  color: var(--gold);
+}
+.my-name button {
+  min-height: 44px;
+  font-weight: 700;
+}
+.my-name input {
+  min-width: 0;
+  flex: 1 1 150px;
+  font-size: 16px;
+}
