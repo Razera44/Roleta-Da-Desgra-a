@@ -291,7 +291,22 @@ function App({ online: session }: { online?: RoomUI }) {
   const [lastRound, remember] = useState<Movie>();
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
-    if (!room?.movie_id || room.spinner) return;
+    if (!room || room.spinner) return;
+    if (!room.movie_id) {
+      if (room.round_no > 0) {
+        rail.current?.style.removeProperty("--step");
+        setPlayingRound(false);
+        setReveal(false);
+        remember(undefined);
+        change(room.mode);
+        if (turn.enabled) open("Quem gira?");
+        else {
+          open("");
+          msg("Filme rejeitado. Gire novamente.");
+        }
+      }
+      return;
+    }
     let cancelled = false;
     const id = room.movie_id;
     open("");
@@ -327,7 +342,7 @@ function App({ online: session }: { online?: RoomUI }) {
       cancelled = true;
       running.current?.kill();
     };
-  }, [room?.id, room?.round_no]);
+  }, [room?.id, room?.round_no, room?.movie_id]);
   async function animate(
     choice: Movie,
     list: Movie[],

@@ -252,10 +252,20 @@ export default function Online({
     const result = await db!.from("cine_rooms").select().eq("id", id).single();
     if (result.data)
       setRoom((prev) =>
-        prev && prev.round_no > result.data.round_no ? prev : result.data,
+        prev &&
+        (prev.round_no > result.data.round_no ||
+          (prev.round_no === result.data.round_no &&
+            prev.movie_id === null &&
+            result.data.movie_id !== null))
+          ? prev
+          : result.data,
       );
   }
-  const votes = Object.values(room?.votes || {}),
+  const votes = room
+      ? Object.keys(room.players)
+          .map((id) => room.votes[id])
+          .filter((v) => typeof v === "boolean")
+      : [],
     yes = votes.filter(Boolean).length;
   const entry = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -298,6 +308,11 @@ export default function Online({
           <p>
             {user in room.votes ? "Voto registrado" : "Você aceita este filme?"}
           </p>
+          <small>
+            {Math.floor(Object.keys(room.players).length / 2) + 1}{" "}
+            {Object.keys(room.players).length === 1 ? "rejeição" : "rejeições"}{" "}
+            para voltar à roleta
+          </small>
           {error && <p role="alert">{error}</p>}
         </div>
       </div>
