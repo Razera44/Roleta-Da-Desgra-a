@@ -1409,15 +1409,10 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
   header {
     display: contents;
   }
+  header .play-online,
   header .duo,
   header > div {
     display: none;
-  }
-  header .play-online {
-    margin: 10px auto 0;
-    min-height: 40px;
-    padding: 5px 14px;
-    grid-column: 1/-1;
   }
   header nav {
     display: grid;
@@ -1463,7 +1458,7 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
 }
 @media (max-width: 768px) and (max-height: 720px) and (orientation: portrait) {
   main[data-spinning="false"] {
-    --pitch: min(40vw, 20svh);
+    --pitch: min(44vw, 22svh);
   }
   .eyebrow {
     display: none;
@@ -1477,22 +1472,20 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
   .stage {
     margin: 32px 0;
   }
-  header .play-online {
-    margin-top: 4px;
-  }
 }
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) and (max-width: 1000px) {
   main[data-spinning="false"] {
-    grid-template-rows: 44px auto auto auto;
+    grid-template-rows: auto auto auto;
+    --pitch: min(39svh, 21vw);
+  }
+  .stage {
+    grid-area: 1/2/3/3;
   }
   .hero {
     margin: 4px auto;
   }
   .hero h1 {
     margin: 0 0 4px;
-  }
-  header .play-online {
-    margin: 0 auto;
   }
   header nav button,
   header nav .mobile-only {
@@ -1506,7 +1499,7 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
 @media (max-width: 768px) and (orientation: portrait) and (max-height: 620px),
   (orientation: landscape) and (max-height: 365px) and (min-width: 540px) and (max-width: 1000px) {
   main[data-spinning="false"] .hero h1 {
-    display: none;
+    font-size: min(10vw, 9svh);
   }
   main[data-spinning="false"] .tabs button {
     min-height: 40px;
@@ -1534,4 +1527,62 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
     align-self: start;
     margin-top: 28px;
   }
+}
+@media (max-width: 768px) and (min-height: 721px) {
+  main[data-spinning="false"] {
+    --pitch: min(48vw, 24svh, 226px);
+  }
+}
+.play-icon {
+  position: relative;
+}
+.play-icon[data-live]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #181715;
+}
+.play-icon[data-live="true"]::after {
+  background: #56df98;
+}
+.play-menu {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.play-menu > * {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  background: linear-gradient(110deg, rgba(var(--rgb), 0.09), #ffffff03);
+  border: 1px solid rgba(var(--rgb), 0.22);
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 16px;
+  font-weight: 750;
+}
+.play-menu > :is(:hover, :focus-visible) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.play-menu svg {
+  color: var(--gold);
+}
+.play-menu svg:last-child {
+  margin-left: auto;
+  rotate: -90deg;
+}
+.play-menu small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: #d6cec5;
+  margin-top: 4px;
 }

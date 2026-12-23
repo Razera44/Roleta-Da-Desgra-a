@@ -579,7 +579,7 @@ function App({ online: session }: { online?: RoomUI }) {
       msg("Tela cheia indisponível neste navegador.");
     }
   }
-  const peoplePanel = room ? "Sala" : "Quem escolhe?";
+  const peoplePanel = room ? "Sala" : "Jogar";
   const pairs = (arr: string[], fn = (x: string) => x) =>
     Object.fromEntries(arr.map((x) => [x, fn(x)]));
   return (
@@ -631,11 +631,20 @@ function App({ online: session }: { online?: RoomUI }) {
         <nav aria-label="Navegação principal">
           <button
             className="mobile-only"
-            aria-pressed={panel === peoplePanel}
+            aria-pressed={panel === peoplePanel || panel === "Quem escolhe?"}
+            aria-label={
+              session
+                ? session.live
+                  ? "Sala, ao vivo"
+                  : "Sala, sincronizando"
+                : "Jogar"
+            }
             onClick={() => open(peoplePanel)}
           >
-            <Users />
-            <span>{room ? "Sala" : "Grupo"}</span>
+            <span className="play-icon" data-live={session?.live}>
+              <Users />
+            </span>
+            <span>{room ? "Sala" : "Jogar"}</span>
           </button>
           {[History, Heart, Eye].map((Icon, i) => {
             const k = Object.keys(collections)[i] as keyof typeof collections;
@@ -856,6 +865,26 @@ function App({ online: session }: { online?: RoomUI }) {
           </h2>
           {panel === "Quem gira?" && session && (
             <Turn session={session} turn={turn} close={() => open("")} />
+          )}
+          {panel === "Jogar" && (
+            <div className="play-menu">
+              <button onClick={() => open("Quem escolhe?")}>
+                <Users />
+                <span>
+                  Jogar localmente<small>Sortear quem escolhe o filme</small>
+                </span>
+                <ChevronDown />
+              </button>
+              {configured && (
+                <a href="?online">
+                  <Radio />
+                  <span>
+                    Jogar online<small>Criar ou entrar em uma sala</small>
+                  </span>
+                  <ChevronDown />
+                </a>
+              )}
+            </div>
           )}
           {panel === "Sala" && session?.lobby(() => open("Créditos"))}
           {panel === "Votação" && session?.ballot}
