@@ -57,6 +57,11 @@ export default function Online({
     [qr, toggle] = useState(false),
     [copied, copy] = useState(false),
     [live, connect] = useState(false);
+  const [joining, setJoining] = useState(!!invite);
+  const [activeRooms, listRooms] = useState<
+    Pick<Room, "host" | "code" | "id">[]
+  >([]);
+  const owned = activeRooms.find((r) => r.host === user);
   const lock = useRef(false);
   const host = room?.host === user;
   async function run(action: () => Promise<void>) {
@@ -73,9 +78,45 @@ export default function Online({
       wait(false);
     }
   }
-  async function join(create: boolean, restore = false) {
+  async function findRooms() {
+    const {
+      data: { session },
+    } = await db!.auth.getSession();
+    if (!session) {
+      listRooms([]);
+      return;
+    }
+    identify(session.user.id);
+    // A política cine_members só retorna salas ativas desta sessão.
+    const { data, error } = await db!
+      .from("cine_rooms")
+      .select("id,code,host")
+      .order("expires_at", { ascending: false });
+    if (error) throw error;
+    listRooms(data);
+    return data;
+  }
+  async function resume(id: string, uid: string) {
+    const { data, error } = await db!
+      .from("cine_rooms")
+      .select()
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      await findRooms();
+      throw Error(
+        "Essa sala expirou ou você saiu dela. Use um convite válido ou crie outra.",
+      );
+    }
+    localStorage.cineRoom = data.id;
+    localStorage.cineCode = data.code;
+    localStorage.cineNick = data.players[uid];
+    history.replaceState(null, "", link(data.code));
+    setRoom(data);
+  }
+  async function join(create: boolean) {
     let session = (await db!.auth.getSession()).data.session;
-    if (!session && restore) return;
     if (!session) {
       const auth = await db!.auth.signInAnonymously();
       if (auth.error) throw auth.error;
@@ -84,35 +125,27 @@ export default function Online({
     if (!session)
       throw Error("Não foi possível entrar. Confira o acesso anônimo.");
     identify(session.user.id);
-    let id = localStorage.cineRoom;
-    if (!restore) {
-      const result = await db!.rpc("cine_join", {
-        nickname: nick.trim(),
-        invite: create ? null : code.trim().toUpperCase(),
-      });
-      if (result.error) throw result.error;
-      id = result.data;
+    const { data, error } = await db!.rpc("cine_join", {
+      nickname: nick.trim(),
+      invite: create ? null : code.trim().toUpperCase(),
+    });
+    if (error) {
+      await findRooms();
+      throw error;
     }
-    const { data, error } = await db!
-      .from("cine_rooms")
-      .select()
-      .eq("id", id)
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) {
-      delete localStorage.cineRoom;
-      delete localStorage.cineCode;
-      throw Error("Sala encerrada ou expirada.");
-    }
-    localStorage.cineRoom = data.id;
-    localStorage.cineCode = data.code;
-    localStorage.cineNick = data.players[session.user.id];
-    history.replaceState(null, "", link(data.code));
-    setRoom(data);
+    await resume(data, session.user.id);
   }
   useEffect(() => {
-    if (localStorage.cineRoom && (!invite || invite === localStorage.cineCode))
-      void run(() => join(false, true));
+    void run(async () => {
+      const rooms = await findRooms();
+      const current = rooms?.find((r) => r.code === invite);
+      if (current) {
+        const {
+          data: { session },
+        } = await db!.auth.getSession();
+        if (session) await resume(current.id, session.user.id);
+      }
+    });
   }, []);
   const id = room?.id;
   useEffect(() => {
@@ -138,7 +171,14 @@ export default function Online({
         delete localStorage.cineRoom;
         delete localStorage.cineCode;
         setRoom(undefined);
+        listRooms([]);
+        enter("");
+        setJoining(false);
+        history.replaceState(null, "", "/?online");
         warn("A sala expirou.");
+        void run(async () => {
+          await findRooms();
+        });
         return;
       }
       setRoom(data);
@@ -191,7 +231,7 @@ export default function Online({
     if (fn === "cine_leave") {
       delete localStorage.cineRoom;
       delete localStorage.cineCode;
-      location.assign("/");
+      location.assign("/?online");
       return;
     }
     const result = await db!.from("cine_rooms").select().eq("id", id).single();
@@ -308,37 +348,82 @@ export default function Online({
           <p>Confira a URL e a chave pública do Supabase na Vercel.</p>
         ) : (
           <div className="box">
-            <label>
-              Seu apelido
-              <input
-                maxLength={22}
-                value={nick}
-                placeholder="Como te chamam?"
-                onChange={(e) => name(e.target.value)}
-              />
-            </label>
-            <label>
-              Código da sala
-              <input
-                value={code}
-                maxLength={6}
-                placeholder="Código de 6 caracteres"
-                onChange={(e) => enter(e.target.value.toUpperCase().trim())}
-              />
-            </label>
-            <button
-              className="primary"
-              disabled={busy || !nick.trim() || !/^[A-F0-9]{6}$/.test(code)}
-              onClick={() => run(() => join(false))}
-            >
-              Entrar na sala
-            </button>
-            <button
-              disabled={busy || !nick.trim()}
-              onClick={() => run(() => join(true))}
-            >
-              Criar nova sala
-            </button>
+            <div className="pair">
+              <button
+                className={!joining ? "primary" : ""}
+                aria-pressed={!joining}
+                onClick={() => {
+                  setJoining(false);
+                  warn("");
+                }}
+              >
+                Criar sala
+              </button>
+              <button
+                className={joining ? "primary" : ""}
+                aria-pressed={joining}
+                onClick={() => {
+                  setJoining(true);
+                  warn("");
+                }}
+              >
+                Entrar
+              </button>
+            </div>
+            {!joining && owned ? (
+              <p>
+                Você já é anfitrião. Volte à sala ou use “Sala e convite” →
+                “Sair da sala” para criar outra.
+              </p>
+            ) : (
+              <>
+                <label>
+                  Seu apelido
+                  <input
+                    maxLength={22}
+                    value={nick}
+                    placeholder="Como te chamam?"
+                    onChange={(e) => name(e.target.value)}
+                  />
+                </label>
+                {joining ? (
+                  <label>
+                    Código do convite
+                    <input
+                      value={code}
+                      maxLength={6}
+                      placeholder="Ex. A3B7C9"
+                      onChange={(e) => {
+                        enter(e.target.value.trim().toUpperCase());
+                        warn("");
+                      }}
+                    />
+                    <small>Use os 6 caracteres enviados pelo anfitrião.</small>
+                  </label>
+                ) : (
+                  <p>O código é gerado automaticamente.</p>
+                )}
+                <button
+                  className="primary"
+                  disabled={
+                    busy || !nick.trim() || (joining && code.length !== 6)
+                  }
+                  onClick={() => run(() => join(!joining))}
+                >
+                  {joining ? "Entrar na sala" : "Criar nova sala"}
+                </button>
+              </>
+            )}
+            {activeRooms.map((r) => (
+              <button
+                key={r.id}
+                className={!joining && r.host === user ? "primary" : ""}
+                disabled={busy}
+                onClick={() => run(() => resume(r.id, user))}
+              >
+                {r.host === user && <Crown />}Voltar à sala {r.code}
+              </button>
+            ))}
             <p>Até 12 pessoas · Sem cadastro</p>
           </div>
         )}
