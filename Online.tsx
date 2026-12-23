@@ -3,6 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Star,
+  Check,
+  Film,
+  Link2,
+  Monitor,
   Copy,
   Crown,
   X,
@@ -53,7 +57,7 @@ export type RoomUI = {
   live: boolean;
   error: string;
   draw: (mode: number, candidates: number[]) => Promise<void>;
-  lobby: React.ReactNode;
+  lobby: (credits: () => void) => React.ReactNode;
   ballot: React.ReactNode;
 };
 export default function Online({
@@ -67,8 +71,6 @@ export default function Online({
     [user, identify] = useState("");
   const [busy, wait] = useState(false),
     [error, warn] = useState(""),
-    [qr, toggle] = useState(false),
-    [copied, copy] = useState(false),
     [live, connect] = useState(false);
   const [joining, setJoining] = useState(!!invite);
   const [activeRooms, listRooms] = useState<
@@ -260,49 +262,16 @@ export default function Online({
     if (!id) entry.current?.showModal();
   }, [id]);
   if (room) {
-    const lobby = (
-      <div className="online">
-        <div className="box">
-          <div className="pair">
-            <button
-              onClick={() =>
-                run(async () => {
-                  await navigator.clipboard.writeText(link(room.code));
-                  copy(true);
-                  setTimeout(() => copy(false), 2500);
-                })
-              }
-            >
-              <Copy />
-              {copied ? "Copiado!" : "Copiar link"}
-            </button>
-            <button onClick={() => toggle(!qr)}>
-              <QrCode /> QR Code
-            </button>
-          </div>
-          {qr && (
-            <QRCodeSVG value={link(room.code)} marginSize={3} size={170} />
-          )}
-          <p>
-            {live ? "Ao vivo" : "Sincronizando…"} ·{" "}
-            {Object.keys(room.players).length}/12
-          </p>
-          <div className="members">
-            {Object.entries(room.players).map(([uid, n]) => (
-              <span key={uid}>
-                {uid === room.host && <Crown aria-label="Anfitrião" />}
-                {n}
-                {uid === user ? " (você)" : ""}
-              </span>
-            ))}
-          </div>
-        </div>
-        <a href="/">Modo local</a>
-        <button disabled={busy} onClick={() => run(() => rpc("cine_leave"))}>
-          <LogOut /> Sair da sala
-        </button>
-        <p role="alert">{error}</p>
-      </div>
+    const lobby = (credits: () => void) => (
+      <Lobby
+        room={room}
+        user={user}
+        live={live}
+        busy={busy}
+        error={error}
+        credits={credits}
+        leave={() => run(() => rpc("cine_leave"))}
+      />
     );
     const ballot = (
       <div className="online">
@@ -513,5 +482,136 @@ export default function Online({
         </article>
       </dialog>
     </main>
+  );
+}
+
+function Lobby({
+  room,
+  user,
+  live,
+  busy,
+  error,
+  credits,
+  leave,
+}: Pick<RoomUI, "room" | "user" | "live" | "busy" | "error"> & {
+  credits: () => void;
+  leave: () => void;
+}) {
+  const [qr, toggle] = useState(false);
+  const [copied, setCopied] = useState("");
+  const people = Object.entries(room.players).sort(
+    ([a], [b]) => Number(b === room.host) - Number(a === room.host),
+  );
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  async function copy(kind: "code" | "link") {
+    try {
+      await navigator.clipboard.writeText(
+        kind === "code" ? room.code : link(room.code),
+      );
+      setCopied(kind);
+    } catch {
+      setCopied("failed");
+    }
+  }
+  return (
+    <div className="room-panel">
+      <div className="marquee room-ticket">
+        <div className="cue" aria-live="polite">
+          {copied === "code" ? "Código copiado" : "Código da sala"}
+        </div>
+        <button
+          className="room-code"
+          aria-label={"Copiar código " + room.code}
+          onClick={() => copy("code")}
+        >
+          {room.code}
+          {copied === "code" ? <Check /> : <Copy />}
+        </button>
+        <div className="room-invite">
+          <button
+            className="primary"
+            onClick={() => copy("link")}
+            aria-live="polite"
+          >
+            {copied === "link" ? (
+              <>
+                <Check />
+                Copiado!
+              </>
+            ) : (
+              <>
+                <Link2 />
+                Copiar link
+              </>
+            )}
+          </button>
+          <button aria-expanded={qr} onClick={() => toggle(!qr)}>
+            <QrCode />
+            QR Code
+          </button>
+        </div>
+        {qr && (
+          <figure>
+            <QRCodeSVG
+              title="Convite para a sala"
+              value={link(room.code)}
+              size={176}
+              marginSize={4}
+            />
+            <figcaption>Escaneie para entrar na sala</figcaption>
+          </figure>
+        )}
+        {copied === "failed" && (
+          <p role="alert">
+            Copie o convite manualmente <br />
+            <a href={link(room.code)}>{link(room.code)}</a>
+          </p>
+        )}
+      </div>
+      <div className="room-roster">
+        <h3>
+          <Users /> Participantes <small>{people.length}/12</small>
+        </h3>
+        <span data-live={live}>{live ? "Ao vivo" : "Sincronizando…"}</span>
+      </div>
+      <ul className="members">
+        {people.map(([uid, n]) => (
+          <li key={uid}>
+            <span className="avatar" aria-hidden>
+              {Array.from(n)[0].toUpperCase()}
+            </span>
+            <div>
+              <strong>{n}</strong>
+              {uid === user && <small> (você)</small>}
+            </div>
+            {uid === room.host && (
+              <span className="room-host">
+                <Crown />
+                Anfitrião
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+      <div className="room-actions">
+        <a href="/">
+          <Monitor />
+          Modo local
+        </a>
+        <button onClick={credits}>
+          <Film />
+          Créditos
+        </button>
+        <button disabled={busy} onClick={leave}>
+          <LogOut />
+          Sair da sala
+        </button>
+      </div>
+    </div>
   );
 }

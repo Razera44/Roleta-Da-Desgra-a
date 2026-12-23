@@ -758,23 +758,14 @@ function App({ online: session }: { online?: RoomUI }) {
           </button>
           <h2>
             {panel === "Sala"
-              ? "Sala " + room?.code
+              ? "Sala e convite"
               : collections[panel as keyof typeof collections] ||
                 (panel === "Filme" ? m?.title : panel)}
           </h2>
           {panel === "Quem gira?" && session && (
             <Turn session={session} turn={turn} close={() => open("")} />
           )}
-          {panel === "Sala" && (
-            <>
-              {session?.lobby}
-              {turn.enabled && (
-                <button onClick={() => open("Créditos")}>
-                  <Film /> Créditos
-                </button>
-              )}
-            </>
-          )}
+          {panel === "Sala" && session?.lobby(() => open("Créditos"))}
           {panel === "Votação" && session?.ballot}
           {(panel === "Bingo Trash" || panel === "Bingo Indiano") &&
             m &&
