@@ -738,9 +738,6 @@ dialog {
     margin: 10px auto;
     align-self: end;
   }
-  .eyebrow {
-    display: none;
-  }
   h1 {
     font-size: min(5vw, 52px);
     margin: 0 0 10px;
@@ -901,9 +898,6 @@ dialog {
   }
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  .eyebrow {
-    display: none;
-  }
   .hero {
     margin-top: 5px;
   }
@@ -1459,10 +1453,7 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
 }
 @media (max-width: 768px) and (max-height: 720px) and (orientation: portrait) {
   main[data-spinning="false"] {
-    --pitch: min(44vw, 22svh);
-  }
-  .eyebrow {
-    display: none;
+    --pitch: min(44vw, 22svh, max(96px, 54svh - 212px));
   }
   .hero {
     margin-top: 8px;
@@ -1586,4 +1577,12 @@ header nav button:is([aria-pressed="true"], :focus-visible, :active),
   font-weight: 500;
   color: #d6cec5;
   margin-top: 4px;
+}
+@media (max-width: 768px) and (max-height: 720px), (max-width: 1000px) and (max-height: 540px) {
+  .hero .eyebrow {
+    font-size: 10px;
+    letter-spacing: 2px;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
 }
