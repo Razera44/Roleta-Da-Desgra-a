@@ -1810,7 +1810,7 @@ main[data-mode="5"] {
   --gold: #70eed7;
   --rgb: 48, 212, 183;
 }
-main[data-mode="5"] .spin {
+main[data-mode="5"][data-spinning="false"] .spin {
   background: linear-gradient(115deg, #ceffef, #70eed7);
 }
 .add-first {
