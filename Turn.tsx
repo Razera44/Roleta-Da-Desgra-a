@@ -72,11 +72,14 @@ export function Turn({
   const slots = winner ? nameSlots(ids, winner, steps) : [];
   return (
     <div className="picker">
-      {!winner && room.round_no > 0 && room.movie_id === null && (
-        <p role="status" className="turn-names">
-          Filme rejeitado pela maioria. Hora de sortear a próxima vez!
-        </p>
-      )}
+      {!winner &&
+        room.tie_accepted !== false &&
+        room.round_no > 0 &&
+        room.movie_id === null && (
+          <p role="status" className="turn-names">
+            Filme rejeitado pela maioria. Hora de sortear a próxima vez!
+          </p>
+        )}
       <div className={"marquee" + (winner && !turn.picking ? " winner" : "")}>
         <div className="cue">
           {turn.picking

@@ -406,3 +406,36 @@ test("Busca prioriza o título exato e exclui vídeos e resultados impróprios",
   assert.deepEqual(hits.map(x=>x.id),[2,1]);
   assert.ok(more);
 });
+
+import { approved } from "./watch.ts";
+import { restore } from "./restore.ts";
+import { detail } from "./movies.ts";
+test("Votos parciais, maiorias, empates e votos de ex-participantes", () => {
+  for (let size = 1; size <= 12; size++) {
+    const players = Object.fromEntries(Array.from({ length: size }, (_, i) => [i, "P"+i]));
+    for (let count = 0; count <= size; count++) {
+      for (let yes = 0; yes <= count; yes++) {
+        const votes = Object.fromEntries(Array.from({ length: count }, (_, i) => [i, i < yes]));
+        votes.saiu = true;
+        assert.equal(approved(players, votes, null), count === size && yes * 2 > size);
+        if (count === size && yes * 2 === size) {
+          for (const decision of [true, false]) assert.equal(approved(players, votes, decision), decision);
+        }
+      }
+    }
+  }
+});
+test("Recupera dados locais sem apagar filmes válidos", () => {
+  const data = restore({ names: [null, 2], seen: null, history: [null, catalog[0], {}],
+    favorites: {}, inactive:[0,1,1], ratings:null, sessions: {7:{}}, director:99 });
+  assert.deepEqual(data.names, ["Amigo 1","Amigo 2"]);
+  assert.deepEqual(data.history,[catalog[0]]);
+  assert.deepEqual(data.sessions,{});
+  assert.deepEqual(data.inactive,[]);
+  assert.equal(data.director,null);
+  assert.deepEqual(restore(data),data);
+});
+test("Detalhes de outro filme não substituem o vencedor", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({id:99999999,title:"Outro"}));
+  assert.equal((await detail(catalog[0].id)).id,catalog[0].id);
+});

@@ -8,12 +8,14 @@ export function Watch({
   film,
   tie,
   voter,
+  majority,
   back,
 }: {
   id: number;
   film?: Movie;
   tie: boolean;
   voter?: string;
+  majority: boolean;
   back: (movie: Movie) => void;
 }) {
   const [movie, set] = useState<Movie | null>();
@@ -37,7 +39,9 @@ export function Watch({
           ? voter + " votou a favor no desempate"
           : tie
             ? "Filme aprovado no desempate"
-            : "Todos aceitaram"}
+            : majority
+              ? "Aprovado por maioria"
+              : "Todos aceitaram"}
       </div>
       <strong>{current?.title || "Filme da rodada"}</strong>
       {movie === undefined ? (

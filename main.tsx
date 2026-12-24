@@ -4,7 +4,8 @@ import { Custom, asMovie } from "./Custom";
 import { illuminate } from "./ambient";
 import { ListPlus } from "lucide-react";
 import { Watch } from "./Watch";
-import { unanimous } from "./watch";
+import { restore } from "./restore";
+import { unanimous, approved } from "./watch";
 import { roomNow, pickDuration, startDelay } from "./roomClock";
 import { Turn, useTurn } from "./Turn";
 import type { RoomUI } from "./Online";
@@ -98,25 +99,10 @@ function Poster({ m }: { m: Movie }) {
     />
   );
 }
-const defaults = {
-  inactive: [] as number[],
-  director: null as number | null,
-  unlocked: [] as string[],
-  preferTrash: true,
-  names: ["Amigo 1", "Amigo 2"],
-  sound: false,
-  vibration: false,
-  avoid: true,
-  history: [] as Movie[],
-  favorites: [] as Movie[],
-  seen: [] as Movie[],
-  ratings: {} as Record<string, string>,
-  refused: 0,
-  sessions: {} as Record<number, Session>,
-};
+const defaults = restore(null);
 function load() {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.duo) } as typeof defaults;
+    return restore(JSON.parse(localStorage.duo));
   } catch {
     return defaults;
   }
@@ -156,14 +142,21 @@ function App({ online: session }: { online?: RoomUI }) {
       try {
         group = JSON.parse(sessionStorage.getItem(groupKey) || "null");
       } catch {}
+      const restored = restore(group);
+      const validGroup =
+        Array.isArray(group?.ids) &&
+        group.ids.every((id: unknown) => typeof id === "string") &&
+        group.ids.length === group.names?.length &&
+        Array.isArray(group.names) &&
+        group.names.every((n: unknown) => typeof n === "string");
       return {
         ...base,
-        names: group?.names ?? [],
+        names: validGroup ? group.names : [],
         inactive: [],
         director: null,
-        sessions: group?.sessions ?? {},
-        ratings: group?.ratings ?? {},
-        ids: group?.ids ?? [],
+        sessions: restored.sessions,
+        ratings: restored.ratings,
+        ids: validGroup ? group.ids : [],
       } as typeof defaults & { ids?: string[] };
     }),
     [mode, setMode] = useState(0),
@@ -433,7 +426,7 @@ function App({ online: session }: { online?: RoomUI }) {
   const accepted =
     room?.movie_id &&
     !room.spinner &&
-    (room.tie_accepted || unanimous(room.players, room.votes))
+    approved(room.players, room.votes, room.tie_accepted)
       ? room.movie_id
       : null;
   const announced = useRef("");
@@ -454,6 +447,7 @@ function App({ online: session }: { online?: RoomUI }) {
   useEffect(() => {
     if (!room) return;
     if (room.spinner) {
+      msg("");
       setPlayingRound(false);
       setReveal(false);
       rail.current?.style.removeProperty("--step");
@@ -476,9 +470,12 @@ function App({ online: session }: { online?: RoomUI }) {
     }
     let cancelled = false;
     const id = room.movie_id;
-    if (room.tie_accepted || unanimous(room.players, room.votes)) {
+    if (approved(room.players, room.votes, room.tie_accepted)) {
       setPlayingRound(false);
-      remember(catalog.find((m) => m.id === id));
+      const indicated = room.mode === 5 && room.drawn_list?.[id];
+      remember(
+        indicated ? asMovie(indicated) : catalog.find((m) => m.id === id),
+      );
       return;
     }
     open("");
@@ -519,6 +516,7 @@ function App({ online: session }: { online?: RoomUI }) {
         suffering,
         room.mode === 5,
         room,
+        () => cancelled,
       );
     });
     return () => {
@@ -534,6 +532,7 @@ function App({ online: session }: { online?: RoomUI }) {
     suffering: boolean,
     online: boolean,
     round?: RoomUI["room"],
+    cancelled = () => false,
   ) {
     const casino = mode === 4;
     const startTime = round ? Date.parse(round.drawn_at) + startDelay : 0;
@@ -616,12 +615,14 @@ function App({ online: session }: { online?: RoomUI }) {
         });
       } else await timeline.play();
     }
+    if (cancelled()) return;
     flushSync(() => {
       setStrip(finalFrame);
       setBad(suffering);
     });
     el.style.removeProperty("--step");
     const full = await details;
+    if (cancelled()) return;
     const winner =
       full &&
       full.id === choice.id &&
@@ -642,11 +643,17 @@ function App({ online: session }: { online?: RoomUI }) {
     if (!casino && suffering && data.preferTrash)
       winner.reason = trashReason(choice) || undefined;
     if (round) remember(winner);
-    if (
-      fresh &&
-      (!round || localStorage.lastCineRound !== round.id + ":" + round.round_no)
-    ) {
-      if (round) localStorage.lastCineRound = round.id + ":" + round.round_no;
+    let recordRound = fresh;
+    if (round && fresh) {
+      const key = round.id + ":" + round.round_no;
+      try {
+        recordRound = localStorage.lastCineRound !== key;
+        if (recordRound) localStorage.lastCineRound = key;
+      } catch {
+        /* Keep playing if storage is unavailable. */
+      }
+    }
+    if (recordRound) {
       patch({ history: [winner, ...prefs.current.history].slice(0, 1000) });
     }
     msg(round || online || mode === 5 ? "" : "Catálogo local · TMDB");
@@ -1163,6 +1170,7 @@ function App({ online: session }: { online?: RoomUI }) {
           {panel === "Onde assistir" && accepted && (
             <Watch
               key={accepted}
+              majority={!!room && !unanimous(room.players, room.votes)}
               tie={room?.tie_accepted === true}
               voter={room?.tie_draw?.names[room.tie_draw.winner]}
               id={accepted}

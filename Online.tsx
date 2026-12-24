@@ -137,8 +137,12 @@ export default function Online({
     return () => subscription.unsubscribe();
   }, [user]);
   useEffect(() => {
-    if (user && room?.players[user])
-      localStorage.setItem("cineNick:" + user, room.players[user]);
+    try {
+      if (user && room?.players[user])
+        localStorage.setItem("cineNick:" + user, room.players[user]);
+    } catch {
+      /* Optional nickname cache. */
+    }
   }, [user, room?.players[user]]);
   async function findRooms() {
     const {
@@ -149,10 +153,12 @@ export default function Online({
       return;
     }
     identify(session.user.id);
-    name(
-      (current) =>
-        current || localStorage.getItem("cineNick:" + session.user.id) || "",
-    );
+    try {
+      const cached = localStorage.getItem("cineNick:" + session.user.id);
+      if (cached) name((current) => current || cached);
+    } catch {
+      /* Nicknames can be entered manually. */
+    }
     // A política cine_members só retorna salas ativas desta sessão.
     const { data, error } = await db!
       .from("cine_rooms")
@@ -235,40 +241,51 @@ export default function Online({
     const client = db;
     let active = true,
       version = 0,
-      connected = false;
+      connected = false,
+      needsRefresh = false,
+      pending = false;
     const sync = async () => {
       if (document.hidden) return;
       const token = ++version;
-      const current = await client.auth.getSession();
-      if (!active || token !== version) return;
-      if (!current.error && current.data.session?.user.id !== user) {
-        location.reload();
-        return;
+      pending = true;
+      try {
+        const current = await client.auth.getSession();
+        if (!active || token !== version) return;
+        if (!current.error && current.data.session?.user.id !== user) {
+          location.reload();
+          return;
+        }
+        const { data, error } = await client
+          .from("cine_rooms")
+          .select()
+          .eq("id", id)
+          .abortSignal(AbortSignal.timeout(15000))
+          .maybeSingle();
+        if (!active || token !== version) return;
+        if (error) throw error;
+        needsRefresh = false;
+        connect(connected);
+        if (!data?.players[user]) {
+          setRoom(undefined);
+          listRooms([]);
+          enter("");
+          setJoining(false);
+          history.replaceState(null, "", "/?online");
+          warn("A sala foi encerrada, expirou ou você saiu dela.");
+          void run(async () => {
+            await findRooms();
+          });
+          return;
+        }
+        updateRoom(data);
+      } catch {
+        if (active && token === version) {
+          needsRefresh = true;
+          connect(false);
+        }
+      } finally {
+        if (token === version) pending = false;
       }
-      const { data, error } = await client
-        .from("cine_rooms")
-        .select()
-        .eq("id", id)
-        .maybeSingle();
-      if (!active || token !== version) return;
-      if (error) {
-        connected = false;
-        connect(false);
-        return;
-      }
-      if (!data?.players[user]) {
-        setRoom(undefined);
-        listRooms([]);
-        enter("");
-        setJoining(false);
-        history.replaceState(null, "", "/?online");
-        warn("A sala foi encerrada, expirou ou você saiu dela.");
-        void run(async () => {
-          await findRooms();
-        });
-        return;
-      }
-      updateRoom(data);
     };
     const channel = client
       .channel("cine-" + id)
@@ -283,6 +300,9 @@ export default function Online({
         (event) => {
           if (active) {
             version++;
+            pending = false;
+            needsRefresh = false;
+            connect(connected);
             updateRoom(event.new as Room);
           }
         },
@@ -313,7 +333,8 @@ export default function Online({
       });
     let ticks = 0;
     const timer = setInterval(() => {
-      if (!connected || ++ticks % 12 === 0) void sync();
+      if (!pending && (!connected || needsRefresh || ++ticks % 12 === 0))
+        void sync();
     }, 5000);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
@@ -346,8 +367,12 @@ export default function Online({
       return;
     }
     if (fn === "cine_leave") {
-      delete localStorage.cineRoom;
-      delete localStorage.cineCode;
+      try {
+        delete localStorage.cineRoom;
+        delete localStorage.cineCode;
+      } catch {
+        /* Already left the room. */
+      }
       location.assign("/?online");
       return;
     }
@@ -406,7 +431,9 @@ export default function Online({
           <p>
             {user in room.votes ? "Voto registrado" : "Você aceita este filme?"}
           </p>
-          <small>Se todos aceitarem, você verá onde assistir.</small>
+          <small>
+            Se a maioria aceitar, as plataformas aparecem após o último voto.
+          </small>
           {Object.keys(room.players).length % 2 === 0 && (
             <p>
               Se empatar, a roleta sorteia uma pessoa. O voto dela decide o

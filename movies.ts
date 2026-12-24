@@ -168,13 +168,21 @@ export function spinPlan(distance: number, random = Math.random) {
   return { reverse, start, end, phases };
 }
 async function request(params: Filters, signal?: AbortSignal) {
-  const response = await fetch("/api/movies?" + new URLSearchParams(params), {
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(6500)])
-      : AbortSignal.timeout(6500),
-  });
-  if (!response.ok || response.status === 204) throw Error();
-  return response.json();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(abort, 6500);
+  try {
+    const response = await fetch("/api/movies?" + new URLSearchParams(params), {
+      signal: controller.signal,
+    });
+    if (!response.ok || response.status === 204) throw Error();
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 export async function searchFilms(
   search: string,
@@ -243,7 +251,10 @@ export function detail(id: number) {
 }
 async function fetchDetail(id: number) {
   try {
-    return parse(await request({ id: String(id) }));
+    const data = await request({ id: String(id) });
+    if (data?.id !== id || typeof data.title !== "string" || !data.title.trim())
+      throw Error("Filme inválido");
+    return parse(data);
   } catch {
     return catalog.find((m) => m.id === id);
   }
