@@ -28,17 +28,31 @@ for (const size of [2, 4, 6, 8, 10, 12]) {
     for (let i = 1; i <= size; i++) {
       await login(i.toString(16));
       await q("select cine_vote('" + id + "'," + r + "," + (i % 2 === 1) + ")");
-      const row = await q("select movie_id,tie_accepted from cine_rooms");
-      if (i < size && (row.tie_accepted !== null || !row.movie_id))
+      const row = await q(
+        "select votes,tie_draw,movie_id,tie_accepted from cine_rooms",
+      );
+      if (
+        i === size &&
+        (Object.keys(row.tie_draw.names).length !== size ||
+          row.votes[row.tie_draw.winner] !== row.tie_accepted ||
+          !row.tie_draw.names[row.tie_draw.winner])
+      )
+        throw Error("invalid winner");
+      if (
+        i < size &&
+        (row.tie_draw || row.tie_accepted !== null || !row.movie_id)
+      )
         throw Error("early");
       if (i === size && row.tie_accepted !== !!row.movie_id)
         throw Error("result");
     }
-    const before = await q("select tie_accepted from cine_rooms");
+    const before = await q(
+      "select tie_draw::text as tie_accepted from cine_rooms",
+    );
     await d.exec("reset role;update cine_rooms set players=players");
     if (
-      (await q("select tie_accepted from cine_rooms")).tie_accepted !==
-      before.tie_accepted
+      (await q("select tie_draw::text as tie_accepted from cine_rooms"))
+        .tie_accepted !== before.tie_accepted
     )
       throw Error("reroll");
   }

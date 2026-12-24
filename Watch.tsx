@@ -7,11 +7,13 @@ export function Watch({
   id,
   film,
   tie,
+  voter,
   back,
 }: {
   id: number;
   film?: Movie;
   tie: boolean;
+  voter?: string;
   back: (movie: Movie) => void;
 }) {
   const [movie, set] = useState<Movie | null>();
@@ -30,7 +32,12 @@ export function Watch({
   return (
     <section className="watch">
       <div className="approved">
-        <Check /> {tie ? "Filme aprovado no desempate" : "Todos aceitaram"}
+        <Check />{" "}
+        {voter
+          ? voter + " votou a favor no desempate"
+          : tie
+            ? "Filme aprovado no desempate"
+            : "Todos aceitaram"}
       </div>
       <strong>{current?.title || "Filme da rodada"}</strong>
       {movie === undefined ? (

@@ -37,6 +37,7 @@ type Room = {
   picked_at?: string | null;
   players: Record<string, string>;
   votes: Record<string, boolean>;
+  tie_draw?: import("./TieReel").TieDraw | null;
   tie_accepted: boolean | null;
   round_no: number;
   movie_id: number | null;
@@ -408,8 +409,8 @@ export default function Online({
           <small>Se todos aceitarem, você verá onde assistir.</small>
           {Object.keys(room.players).length % 2 === 0 && (
             <p>
-              Empate após o último voto? A sorte decide, com 50% de chance para
-              cada lado.
+              Se empatar, a roleta sorteia uma pessoa. O voto dela decide o
+              filme.
             </p>
           )}
           <br />

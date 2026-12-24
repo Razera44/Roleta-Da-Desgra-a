@@ -1,3 +1,4 @@
+import { TieReel, useTie } from "./TieReel";
 import { changeList, cleanList, type Suggestion } from "./suggestions";
 import { Custom, asMovie } from "./Custom";
 import { illuminate } from "./ambient";
@@ -282,8 +283,9 @@ function App({ online: session }: { online?: RoomUI }) {
       msg("Armazenamento local indisponível.");
     }
   }, [data]);
+  const tie = useTie(session?.room.spinner ? null : session?.room.tie_draw);
   useEffect(() => {
-    if (panel) {
+    if (panel || tie) {
       dialog.current?.showModal();
       if (dialog.current) dialog.current.scrollTop = 0;
       if (!reduced())
@@ -293,7 +295,7 @@ function App({ online: session }: { online?: RoomUI }) {
           { opacity: 1, y: 0, scale: 1, duration: 0.32 },
         );
     } else dialog.current?.close();
-  }, [panel]);
+  }, [panel, tie?.at]);
   useEffect(() => {
     const id = Number(new URLSearchParams(location.search).get("filme"));
     if (id)
@@ -1087,19 +1089,20 @@ function App({ online: session }: { online?: RoomUI }) {
               }
             : undefined
         }
-        onCancel={() => open("")}
+        onCancel={(e) => (tie ? e.preventDefault() : open(""))}
         onClick={(e) => {
-          if (e.target === dialog.current) open("");
+          if (!tie && e.target === dialog.current) open("");
         }}
       >
-        {panel === "Filme" && reveal && m && (
+        {tie && room && <TieReel key={tie.at} draw={tie} votes={room.votes} />}
+        {!tie && panel === "Filme" && reveal && m && (
           <Reveal
             casino={m.casino}
             score={m.score}
             sound={data.sound ? audio : undefined}
           />
         )}
-        <article>
+        <article hidden={!!tie}>
           <button
             className="close"
             aria-label="Fechar"
@@ -1117,7 +1120,10 @@ function App({ online: session }: { online?: RoomUI }) {
             <>
               {room?.tie_accepted === false && !room.spinner && (
                 <p role="status">
-                  Empate · O sorteio de desempate rejeitou o filme.
+                  {room.tie_draw
+                    ? room.tie_draw.names[room.tie_draw.winner] +
+                      " votou contra no desempate. Filme rejeitado."
+                    : "Filme rejeitado no desempate."}
                 </p>
               )}
               <Turn session={session} turn={turn} close={() => open("")} />
@@ -1158,6 +1164,7 @@ function App({ online: session }: { online?: RoomUI }) {
             <Watch
               key={accepted}
               tie={room?.tie_accepted === true}
+              voter={room?.tie_draw?.names[room.tie_draw.winner]}
               id={accepted}
               film={lastRound?.id === accepted ? lastRound : undefined}
               back={result}
