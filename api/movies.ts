@@ -24,6 +24,12 @@ export default async function handler(
       res.writeHead(400).end();
       return;
     }
+    const page = Number(q.get("page") ?? 1);
+    if (!Number.isInteger(page) || page < 1 || page > 500) {
+      res.writeHead(400).end();
+      return;
+    }
+    p.set("page", String(page));
     path = "search/movie";
     p.set("query", term);
     p.set("include_adult", "false");

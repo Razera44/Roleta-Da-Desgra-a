@@ -1938,3 +1938,15 @@ main[data-mode="5"][data-spinning="false"] .spin {
   background: rgba(var(--rgb), 0.14);
   color: var(--gold);
 }
+.custom li div, .custom [role="alert"] {
+  overflow-wrap: anywhere;
+}
+.custom [role="alert"] {
+  color: #ffad91;
+}
+.custom .clear-search {
+  min-height: 44px;
+}
+.custom li button[aria-label^="Adicionado"] {
+  background: transparent;
+}

@@ -1,3 +1,4 @@
+import { cleanList, normalize } from "./suggestions.ts";
 import { offers } from "./watch.ts";
 import { spectacle } from "./casino.ts";
 import raw from "./catalog.json" with { type: "json" };
@@ -166,16 +167,39 @@ export function spinPlan(distance: number, random = Math.random) {
     });
   return { reverse, start, end, phases };
 }
-async function request(params: Filters) {
+async function request(params: Filters, signal?: AbortSignal) {
   const response = await fetch("/api/movies?" + new URLSearchParams(params), {
-    signal: AbortSignal.timeout(6500),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(6500)])
+      : AbortSignal.timeout(6500),
   });
   if (!response.ok || response.status === 204) throw Error();
   return response.json();
 }
-export async function searchFilms(search: string) {
-  const data = await request({ search });
-  return (data.results as any[]).filter((x) => x.title && !x.adult).map(parse);
+export async function searchFilms(
+  search: string,
+  page = 1,
+  signal?: AbortSignal,
+) {
+  const term = search.trim().replace(/\s+/g, " ");
+  const data = await request({ search: term, page: String(page) }, signal);
+  if (!Array.isArray(data?.results)) throw Error("Resposta inválida");
+  const hits = cleanList(
+    data.results.map((x: any) => ({
+      id: x?.id,
+      title: x?.title,
+      poster: x?.poster_path,
+      adult: x?.adult,
+      video: x?.video,
+      year: Number(String(x?.release_date ?? "").slice(0, 4)),
+    })),
+  );
+  const exact = (m: { title: string }) =>
+    Number(normalize(m.title) === normalize(term));
+  return {
+    hits: hits.sort((a, b) => exact(b) - exact(a)),
+    more: page < Math.min(500, data.total_pages),
+  };
 }
 function parse(x: any): Movie {
   const br = x["watch/providers"]?.results?.BR;

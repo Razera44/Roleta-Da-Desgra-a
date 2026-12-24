@@ -1,4 +1,4 @@
-import type { Suggestion } from "./Custom";
+import type { Suggestion } from "./suggestions";
 import { calibrate, roomNow } from "./roomClock";
 import { useState, useEffect, useRef, type ComponentType } from "react";
 import { createClient } from "@supabase/supabase-js";
@@ -27,6 +27,7 @@ import "./online.css";
 type Room = {
   suggestions: Record<string, Suggestion>;
   drawn_list: Record<string, Suggestion>;
+  list_seen?: number[];
   revision: number;
   id: string;
   code: string;
@@ -351,6 +352,10 @@ export default function Online({
     }
     const result = await db!.from("cine_rooms").select().eq("id", id).single();
     if (result.data) updateRoom(result.data);
+    else if (fn === "cine_suggest")
+      throw Error(
+        "Não foi possível confirmar a lista. Confira a conexão e aguarde a sincronização.",
+      );
   }
   const votes = room
       ? Object.keys(room.players)
@@ -433,7 +438,7 @@ export default function Online({
             run(() =>
               rpc("cine_suggest", {
                 film_id: m.id,
-                film_title: m.title.slice(0, 160),
+                film_title: Array.from(m.title).slice(0, 160).join(""),
                 film_year: m.year || 0,
                 poster_path: m.poster || null,
                 removing: remove,

@@ -1,4 +1,5 @@
-import { Custom, asMovie, type Suggestion } from "./Custom";
+import { changeList, cleanList, type Suggestion } from "./suggestions";
+import { Custom, asMovie } from "./Custom";
 import { illuminate } from "./ambient";
 import { ListPlus } from "lucide-react";
 import { Watch } from "./Watch";
@@ -195,29 +196,54 @@ function App({ online: session }: { online?: RoomUI }) {
   const [localList, setLocalList] = useState<Suggestion[]>(() => {
     try {
       const items = JSON.parse(localStorage.cineList);
-      return Array.isArray(items) ? items : [];
+      return cleanList(items);
     } catch {
       return [];
     }
   });
+  const currentList = useRef(localList);
+  const [temporary, setTemporary] = useState(false);
+  useEffect(() => {
+    if (session) return;
+    function sync(e: StorageEvent) {
+      if (e.storageArea !== localStorage || e.key !== "cineList") return;
+      try {
+        currentList.current = cleanList(JSON.parse(e.newValue ?? "[]"));
+        setLocalList(currentList.current);
+        setTemporary(false);
+      } catch {
+        setTemporary(true);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [!!session]);
   const suggestions = session
     ? Object.values(session.room.suggestions ?? {})
     : localList;
   const customFilms = suggestions.map(asMovie);
+  function excludedFromList() {
+    if (!data.avoid) return new Set<number>();
+    return new Set(
+      session
+        ? (session.room.list_seen ?? [])
+        : [...data.history, ...data.seen].map((m) => m.id),
+    );
+  }
   function editList({ id, title, year, poster }: Suggestion, remove: boolean) {
     const item = { id, title, year, poster };
     if (session) {
       void session.suggest(item, remove);
       return;
     }
-    const next = remove
-      ? localList.filter((m) => m.id !== id)
-      : [...localList, item];
+    const next = changeList(currentList.current, item, remove);
+    currentList.current = next;
     setLocalList(next);
     try {
       localStorage.cineList = JSON.stringify(next);
+      setTemporary(false);
     } catch {
-      msg("Lista disponível apenas nesta aba.");
+      setTemporary(true);
     }
   }
   useEffect(() => {
@@ -341,7 +367,8 @@ function App({ online: session }: { online?: RoomUI }) {
         spin(false);
         return;
       }
-      const pool = customFilms.filter((m) => !skip.has(m.id));
+      const excluded = excludedFromList();
+      const pool = customFilms.filter((m) => !excluded.has(m.id));
       if (!pool.length) {
         msg("Todos já saíram. Adicione filmes ou desative Evitar repetidos.");
         spin(false);
@@ -1099,6 +1126,8 @@ function App({ online: session }: { online?: RoomUI }) {
           {panel === "Personalizada" && (
             <Custom
               items={suggestions}
+              excluded={excludedFromList()}
+              temporary={temporary}
               session={session}
               edit={editList}
               close={() => open("")}

@@ -59,4 +59,17 @@ await login(1);
 const b = await draw();
 if (a.id === b.id || ![1, 2].includes(a.id) || ![1, 2].includes(b.id))
   throw Error("draw");
+await deny(draw);
+await deny(() => suggest(0));
+await deny(() => suggest(1000000000));
+for (let n = 3; n <= 50; n++) await suggest(n);
+await deny(() => suggest(51));
+await suggest(50, true);
+await suggest(51);
+const snapshot = await q("select drawn_list, suggestions from cine_rooms");
+if (
+  Object.keys(snapshot.suggestions).length !== 50 ||
+  Object.keys(snapshot.drawn_list).length !== 1
+)
+  throw Error("snapshot or limit");
 console.log("PASS");

@@ -54,6 +54,10 @@ test("Function limita métodos, protege o token e habilita cache", async (t) => 
     auth = options.headers.Authorization;
     return Response.json({ results: [] });
   });
+  for (const page of ["0", "501", "1.5", "x"]) assert.equal((await call(endpoint + "?search=teste&page=" + page)).status,400);
+  await call(endpoint + "?search=Matrix&page=2");
+  assert.equal(url.searchParams.get("page"), "2");
+  assert.equal(url.searchParams.get("include_adult"), "false");
   const res = await call(endpoint + "?bad=1&level=Inassistível");
   assert.equal(res.status, 200);
   assert.equal(auth, "Bearer dummy-test");
@@ -370,4 +374,35 @@ test("Prévia varia o centro sem alterar o catálogo nem sair do filtro", () => 
   assert.deepEqual(preview([]), []);
   assert.equal(preview([original[0]])[3], original[0]);
   assert.deepEqual(preview(original, undefined, roundRandom(8)), preview(original, undefined, roundRandom(8)));
+});
+
+import { cleanList, changeList } from "./suggestions.ts";
+import { searchFilms } from "./movies.ts";
+
+test("Indicações inválidas, duplicadas e sem pôster", () => {
+  const m = {id:1, title:"  Filme\n  teste  ", year:NaN, poster:"https://example.org"};
+  assert.deepEqual(cleanList([null, {}, m, m, {...m,id:2,title:" "}, {...m,id:-1}, {...m,id:1.5}]), [
+    {id:1,title:"Filme teste",year:0,poster:""}
+  ]);
+  assert.deepEqual(cleanList({}), []);
+});
+
+test("Indicações preservam homônimos, impedem clique duplo e limitam a 50", () => {
+  const source = Array.from({length:51}, (_,i)=>({id:i+1,title:"Mesmo nome",year:2000+i}));
+  const list = cleanList(source);
+  assert.equal(list.length,50);
+  assert.deepEqual(changeList(list,source[50],false),list);
+  const reduced = changeList(list,source[0],true);
+  assert.deepEqual(changeList(reduced,source[1],false),reduced);
+  assert.equal(changeList(reduced,source[50],false).at(-1).id,51);
+});
+
+test("Busca prioriza o título exato e exclui vídeos e resultados impróprios", async t => {
+  t.mock.method(globalThis,"fetch", async url=>{
+    assert.equal(new URL(url,"https://example.org").searchParams.get("page"),"2");
+    return Response.json({total_pages:3,results:[null,{id:1,title:"Duna 2"},{id:2,title:"Duna"},{id:2,title:"Duna"},{id:3,title:"Duna",adult:true},{id:4,title:"Duna",video:true}]});
+  });
+  const {hits,more}=await searchFilms(" duna ",2);
+  assert.deepEqual(hits.map(x=>x.id),[2,1]);
+  assert.ok(more);
 });
