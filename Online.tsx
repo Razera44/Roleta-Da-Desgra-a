@@ -96,16 +96,32 @@ export default function Online({
   >([]);
   const owned = activeRooms.find((r) => r.host === user);
   const lock = useRef(false);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [recovering, recover] = useState(false);
+  const refresh = useRef<(() => void) | null>(null);
+  const blocked = offline || recovering;
+  const status = offline
+    ? "Sem conexão. A sala será atualizada quando a internet voltar."
+    : recovering
+      ? "Sincronizando a sala…"
+      : error;
   const host = room?.host === user;
   async function run(action: () => Promise<void>) {
-    if (lock.current || !db) return;
+    if (lock.current || !db || !navigator.onLine || (room && recovering))
+      return;
     lock.current = true;
     wait(true);
     warn("");
     try {
       await action();
     } catch (e) {
-      warn((e as Error)?.message || "Falha de conexão. Tente novamente.");
+      const reason = (e as Error)?.message || "";
+      if (/fetch|network|timeout|abort|load failed/i.test(reason)) {
+        warn(
+          "Falha na conexão. Confira se a ação foi registrada antes de tentar de novo.",
+        );
+        refresh.current?.();
+      } else warn(reason || "Falha de conexão. Tente novamente.");
     } finally {
       lock.current = false;
       wait(false);
@@ -163,7 +179,8 @@ export default function Online({
     const { data, error } = await db!
       .from("cine_rooms")
       .select("id,code,host,players")
-      .order("expires_at", { ascending: false });
+      .order("expires_at", { ascending: false })
+      .abortSignal(AbortSignal.timeout(12000));
     if (error) throw error;
     listRooms(data);
     return data;
@@ -179,6 +196,7 @@ export default function Online({
       .from("cine_rooms")
       .select()
       .eq("id", id)
+      .abortSignal(AbortSignal.timeout(12000))
       .maybeSingle();
     if (error) throw error;
     if (!data) {
@@ -213,10 +231,12 @@ export default function Online({
     if (!session)
       throw Error("Não foi possível entrar. Confira o acesso anônimo.");
     identify(session.user.id);
-    const { data, error } = await db!.rpc("cine_join", {
-      nickname: nick.trim(),
-      invite: create ? null : code.trim().toUpperCase(),
-    });
+    const { data, error } = await db!
+      .rpc("cine_join", {
+        nickname: nick.trim(),
+        invite: create ? null : code.trim().toUpperCase(),
+      })
+      .abortSignal(AbortSignal.timeout(12000));
     if (error) {
       await findRooms();
       throw error;
@@ -224,6 +244,23 @@ export default function Online({
     await resume(data, session.user.id);
   }
   useEffect(() => {
+    const lost = () => {
+      setOffline(true);
+      connect(false);
+    };
+    const restored = () => {
+      setOffline(false);
+      warn("");
+    };
+    window.addEventListener("offline", lost);
+    window.addEventListener("online", restored);
+    return () => {
+      window.removeEventListener("offline", lost);
+      window.removeEventListener("online", restored);
+    };
+  }, []);
+  useEffect(() => {
+    if (offline || room) return;
     void run(async () => {
       const rooms = await findRooms();
       const current = rooms?.find((r) => r.code === invite);
@@ -234,10 +271,13 @@ export default function Online({
         if (session) await resume(current.id, session.user.id);
       }
     });
-  }, []);
+  }, [offline]);
   const id = room?.id;
   useEffect(() => {
-    if (!id || !db) return;
+    if (!id || !db) {
+      recover(false);
+      return;
+    }
     const client = db;
     let active = true,
       version = 0,
@@ -245,7 +285,7 @@ export default function Online({
       needsRefresh = false,
       pending = false;
     const sync = async () => {
-      if (document.hidden) return;
+      if (document.hidden || !navigator.onLine) return;
       const token = ++version;
       pending = true;
       try {
@@ -264,6 +304,7 @@ export default function Online({
         if (!active || token !== version) return;
         if (error) throw error;
         needsRefresh = false;
+        recover(false);
         connect(connected);
         if (!data?.players[user]) {
           setRoom(undefined);
@@ -298,10 +339,11 @@ export default function Online({
           filter: "id=eq." + id,
         },
         (event) => {
-          if (active) {
+          if (active && navigator.onLine) {
             version++;
             pending = false;
             needsRefresh = false;
+            recover(false);
             connect(connected);
             updateRoom(event.new as Room);
           }
@@ -331,9 +373,16 @@ export default function Online({
         connect(connected);
         if (connected) void sync();
       });
+    const reconcile = () => {
+      recover(true);
+      needsRefresh = true;
+      void sync();
+    };
+    refresh.current = reconcile;
+    window.addEventListener("online", reconcile);
     let ticks = 0;
     const timer = setInterval(() => {
-      if (!pending && (!connected || needsRefresh || ++ticks % 12 === 0))
+      if (!pending && (!connected || needsRefresh || ++ticks % 6 === 0))
         void sync();
     }, 5000);
     window.addEventListener("focus", sync);
@@ -341,6 +390,8 @@ export default function Online({
     document.addEventListener("visibilitychange", sync);
     return () => {
       active = false;
+      refresh.current = null;
+      window.removeEventListener("online", reconcile);
       clearInterval(timer);
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
@@ -351,7 +402,7 @@ export default function Online({
   useEffect(() => {
     if (!room) return;
     const timer = setTimeout(
-      () => location.reload(),
+      () => refresh.current?.(),
       Math.max(30000, Date.parse(room.expires_at) - roomNow() + 1500),
     );
     return () => clearTimeout(timer);
@@ -359,7 +410,9 @@ export default function Online({
   async function rpc(fn: string, args: object = {}) {
     if ((await db!.auth.getSession()).data.session?.user.id !== user)
       throw Error("Sessão alterada. Reabra a sala.");
-    const { error } = await db!.rpc(fn, { room_id: id, ...args });
+    const { error } = await db!
+      .rpc(fn, { room_id: id, ...args })
+      .abortSignal(AbortSignal.timeout(12000));
     if (error) throw error;
     if (fn === "cine_close") {
       endRoom();
@@ -376,12 +429,14 @@ export default function Online({
       location.assign("/?online");
       return;
     }
-    const result = await db!.from("cine_rooms").select().eq("id", id).single();
+    const result = await db!
+      .from("cine_rooms")
+      .select()
+      .eq("id", id)
+      .abortSignal(AbortSignal.timeout(12000))
+      .single();
     if (result.data) updateRoom(result.data);
-    else if (fn === "cine_suggest")
-      throw Error(
-        "Não foi possível confirmar a lista. Confira a conexão e aguarde a sincronização.",
-      );
+    else refresh.current?.();
   }
   const votes = room
       ? Object.keys(room.players)
@@ -398,9 +453,9 @@ export default function Online({
       <Lobby
         room={room}
         user={user}
-        live={live}
-        busy={busy}
-        error={error}
+        live={live && !blocked}
+        busy={busy || blocked}
+        error={status}
         rename={(nickname) => run(() => rpc("cine_rename", { nickname }))}
         closeRoom={() => run(() => rpc("cine_close"))}
         leave={() => run(() => rpc("cine_leave"))}
@@ -414,7 +469,7 @@ export default function Online({
               <button
                 key={String(v)}
                 className={room.votes[user] === v ? "primary" : ""}
-                disabled={busy || user in room.votes}
+                disabled={busy || blocked || user in room.votes}
                 onClick={() =>
                   run(() =>
                     rpc("cine_vote", {
@@ -446,7 +501,7 @@ export default function Online({
             {Object.keys(room.players).length === 1 ? "rejeição" : "rejeições"}{" "}
             para voltar à roleta
           </small>
-          {error && <p role="alert">{error}</p>}
+          {status && <p role="alert">{status}</p>}
         </div>
       </div>
     );
@@ -457,9 +512,9 @@ export default function Online({
           host,
           user,
           pick: () => run(() => rpc("cine_pick")),
-          busy,
-          live,
-          error,
+          busy: busy || blocked,
+          live: live && !blocked,
+          error: status,
           lobby,
           ballot,
           suggest: (m, remove) =>
@@ -481,7 +536,7 @@ export default function Online({
     );
   }
   const returning = !joining && owned;
-  const ready = !!nick.trim() && (!joining || code.length === 6);
+  const ready = !offline && !!nick.trim() && (!joining || code.length === 6);
   return (
     <main className="entry">
       <div className="entry-posters" aria-hidden="true">
@@ -623,7 +678,7 @@ export default function Online({
                   </button>
                 </form>
               )}
-              {error && <p role="alert">{error}</p>}
+              {status && <p role="alert">{status}</p>}
               {activeRooms.map((r) => (
                 <button
                   key={r.id}

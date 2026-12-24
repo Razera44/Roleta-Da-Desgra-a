@@ -1,5 +1,9 @@
+const modestDevice =
+  (navigator.hardwareConcurrency || 8) <= 4 ||
+  ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
 // Reuse the poster already loaded by the rail. Crossfade at most five times per second.
 export function illuminate(rail: HTMLElement, index: number, force = false) {
+  if (!force && (modestDevice || document.hidden)) return;
   const light = rail.closest(".stage")?.querySelector<HTMLElement>(".ambient");
   if (
     !light ||

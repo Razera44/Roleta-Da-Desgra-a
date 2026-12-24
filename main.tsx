@@ -443,9 +443,18 @@ function App({ online: session }: { online?: RoomUI }) {
       open("Onde assistir");
     }
   }, [accepted, room?.round_no, busy, panel]);
+  const [missingMovie, setMissingMovie] = useState(false);
+  const [retryMovie, retry] = useState(0);
+  useEffect(() => {
+    if (!missingMovie) return;
+    const retryOnline = () => retry((n) => n + 1);
+    window.addEventListener("online", retryOnline);
+    return () => window.removeEventListener("online", retryOnline);
+  }, [missingMovie]);
   const running = useRef<gsap.core.Timeline | null>(null);
   useEffect(() => {
     if (!room) return;
+    setMissingMovie(false);
     if (room.spinner) {
       msg("");
       setPlayingRound(false);
@@ -492,7 +501,8 @@ function App({ online: session }: { online?: RoomUI }) {
       if (cancelled) return;
       if (!choice) {
         setPlayingRound(false);
-        msg("Filme indisponível. Abra a votação.");
+        setMissingMovie(true);
+        msg("Não foi possível carregar o filme.");
         return;
       }
       const suffering =
@@ -524,7 +534,7 @@ function App({ online: session }: { online?: RoomUI }) {
       cancelAnimationFrame(frame.current);
       running.current?.kill();
     };
-  }, [room?.id, room?.round_no, room?.movie_id, room?.spinner]);
+  }, [room?.id, room?.round_no, room?.movie_id, room?.spinner, retryMovie]);
   async function animate(
     choice: Movie,
     list: Movie[],
@@ -1039,6 +1049,11 @@ function App({ online: session }: { online?: RoomUI }) {
           </div>
         )}
         <p role="status">{session?.error || message}</p>
+        {missingMovie && !accepted && !busy && (
+          <button disabled={session?.busy} onClick={() => retry((n) => n + 1)}>
+            Carregar filme novamente
+          </button>
+        )}
         {session && room && !busy && (
           <div className="round-links">
             <button

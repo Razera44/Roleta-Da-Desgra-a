@@ -439,3 +439,19 @@ test("Detalhes de outro filme não substituem o vencedor", async t => {
   t.mock.method(globalThis, "fetch", async () => Response.json({id:99999999,title:"Outro"}));
   assert.equal((await detail(catalog[0].id)).id,catalog[0].id);
 });
+
+test("100 sorteios offline sem repetição, com o vencedor no centro", async t => {
+  t.mock.method(globalThis, "fetch", async () => { throw Error("offline"); });
+  const previous = new Set();
+  for (let i = 0; i < 100; i++) {
+    const { choice, list } = await pool(false, {}, previous);
+    assert.ok(choice && !previous.has(choice.id));
+    assert.ok(list.every(movie => !previous.has(movie.id)));
+    const cards = reel(list, choice);
+    assert.equal(cards.at(-4).id, choice.id);
+    previous.add(choice.id);
+  }
+  const exhausted = await pool(false, {}, new Set(catalog.map(m => m.id)));
+  assert.equal(exhausted.list.length, 0);
+  assert.ok(!exhausted.choice);
+});
