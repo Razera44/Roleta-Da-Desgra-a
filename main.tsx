@@ -93,7 +93,12 @@ function Poster({ m }: { m: Movie }) {
           ? "/" + m.id + ".jpg"
           : "https://image.tmdb.org/t/p/w342" + m.poster
       }
+      onLoad={(e) => {
+        e.currentTarget.dataset.loaded = "true";
+        e.currentTarget.style.opacity = "1";
+      }}
       onError={(e) => {
+        e.currentTarget.dataset.loaded = "error";
         e.currentTarget.style.opacity = "0";
       }}
     />
@@ -852,12 +857,14 @@ function App({ online: session }: { online?: RoomUI }) {
                 ? session.live
                   ? "Sala, ao vivo"
                   : "Sala, sincronizando"
-                : "Jogar"
+                : configured
+                  ? "Jogar local ou online"
+                  : "Jogar"
             }
             onClick={() => open(peoplePanel)}
           >
             <span className="play-icon" data-live={session?.live}>
-              <Users />
+              {!room && configured ? <Radio /> : <Users />}
             </span>
             <span>{room ? "Sala" : "Jogar"}</span>
           </button>
@@ -1599,7 +1606,11 @@ function App({ online: session }: { online?: RoomUI }) {
                 >
                   Onde assistir no Brasil ↗
                 </a>
-                <button onClick={() => toggle("favorites", m)}>
+                <button
+                  aria-pressed={fav}
+                  className="favorite-action"
+                  onClick={() => toggle("favorites", m)}
+                >
                   <Heart fill={fav ? "currentColor" : "none"} />
                   {fav ? "Favorito" : "Favoritar"}
                 </button>
